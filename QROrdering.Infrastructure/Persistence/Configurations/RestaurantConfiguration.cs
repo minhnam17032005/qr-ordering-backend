@@ -66,6 +66,11 @@ namespace QROrdering.Infrastructure.Persistence.Configurations
             // ============================================================
             // RELATIONSHIPS
             // ============================================================
+
+            builder.HasOne(x => x.NotificationManager)
+                .WithMany()
+                .HasForeignKey(x => x.NotificationManagerUserId)
+                .OnDelete(DeleteBehavior.NoAction);
         }
     }
 }

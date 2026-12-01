@@ -9,7 +9,7 @@ using QROrdering.Infrastructure.Helpers;
 using QROrdering.Application.Common.DTOs;
 using QROrdering.Application.Common.Enums;
 
-namespace QROrdering.Application.Authentication
+namespace QROrdering.Infrastructure.Authentication
 {
     public class OtpService : IOtpService
     {

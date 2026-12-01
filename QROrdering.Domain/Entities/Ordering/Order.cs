@@ -27,8 +27,5 @@ namespace QROrdering.Domain.Entities.Ordering
         public ICollection<OrderItem> OrderItems { get; set; }
             = new List<OrderItem>();
 
-
-        public ICollection<Notification> Notifications { get; set; }
-            = new List<Notification>();
     }
 }

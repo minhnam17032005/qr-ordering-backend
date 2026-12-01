@@ -52,8 +52,8 @@ namespace QROrdering.Infrastructure.Authentication
             return await _context.Users.AnyAsync(x =>
                 x.Username == username ||
                 x.Email == email ||
-                (phoneNumber != null &&
-                 x.PhoneNumber == phoneNumber));
+                phoneNumber != null &&
+                 x.PhoneNumber == phoneNumber);
         }
 
         public async Task<User?> GetByIdAsync(Guid userId)

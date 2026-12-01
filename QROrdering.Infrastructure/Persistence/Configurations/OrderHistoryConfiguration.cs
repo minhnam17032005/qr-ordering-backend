@@ -28,35 +28,35 @@ namespace QROrdering.Infrastructure.Persistence.Configurations
             // PROPERTIES
             // ============================================================
 
-            builder.Property(x => x.OrderCode)
-                .IsRequired()
-                .HasMaxLength(50);
-
-            builder.Property(x => x.TableNumber)
-                .IsRequired();
-
             builder.Property(x => x.OrderStatus)
-                .IsRequired();
-
-            builder.Property(x => x.PaymentMethod)
-                .IsRequired();
+            .IsRequired();
 
             builder.Property(x => x.TotalAmount)
                 .IsRequired()
                 .HasPrecision(18, 2);
 
+            builder.Property(x => x.OrderCreatedAt)
+                .IsRequired();
+
+            builder.Property(x => x.Note)
+                .HasMaxLength(500);
+
             // ============================================================
             // INDEXES
             // ============================================================
-
-            // Tìm toàn bộ lịch sử của một Order
-            builder.HasIndex(x => x.OrderId);
-
-            // Query lịch sử theo Restaurant + thời gian
+            // Một Order chỉ được archive một lần trong một nhà hàng.
             builder.HasIndex(x => new
             {
                 x.RestaurantId,
-                x.CreatedAt
+                x.OrderId
+            })
+            .IsUnique();
+
+            // Phục vụ lọc lịch sử theo khoảng thời gian.
+            builder.HasIndex(x => new
+            {
+                x.RestaurantId,
+                x.OrderCreatedAt
             });
 
             // ============================================================
@@ -67,24 +67,6 @@ namespace QROrdering.Infrastructure.Persistence.Configurations
             builder.HasOne(x => x.Restaurant)
                 .WithMany(x => x.OrderHistories)
                 .HasForeignKey(x => x.RestaurantId)
-                .OnDelete(DeleteBehavior.NoAction);
-
-            // Order 1 - N OrderHistory
-            // Cross-Tenant Protection:
-            // OrderHistory.RestaurantId + OrderHistory.OrderId
-            // phải cùng Restaurant với Order.
-            builder.HasOne<Order>()
-                .WithMany()
-                .HasForeignKey(x => new
-                {
-                    x.RestaurantId,
-                    x.OrderId
-                })
-                .HasPrincipalKey(x => new
-                {
-                    x.RestaurantId,
-                    x.Id
-                })
                 .OnDelete(DeleteBehavior.NoAction);
         }
     }

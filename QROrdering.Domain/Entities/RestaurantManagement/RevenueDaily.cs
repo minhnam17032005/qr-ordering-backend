@@ -1,7 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using QROrdering.Domain.Entities.RestaurantManagement;
 
-namespace QROrdering.Domain.Entities.Ordering
+namespace QROrdering.Domain.Entities.RestaurantManagement
 {
     public class RevenueDaily : BaseEntity
     {

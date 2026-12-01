@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using QROrdering.Domain.Entities.Authorization;
 using QROrdering.Domain.Entities.History;
+using QROrdering.Domain.Entities.Identity;
 using QROrdering.Domain.Entities.Membership;
 using QROrdering.Domain.Entities.Ordering;
 using QROrdering.Domain.Entities.Platform;
@@ -23,6 +24,8 @@ namespace QROrdering.Domain.Entities.RestaurantManagement
 
         public bool IsActive { get; set; }
 
+        public Guid? NotificationManagerUserId { get; set; }
+        
         // Navigation Properties
         public ICollection<RestaurantTable> RestaurantTables { get; set; }
             = new List<RestaurantTable>();
@@ -45,8 +48,6 @@ namespace QROrdering.Domain.Entities.RestaurantManagement
         public ICollection<Order> Orders { get; set; }
             = new List<Order>();
 
-        public ICollection<Notification> Notifications { get; set; }
-            = new List<Notification>();
 
         public ICollection<RevenueDaily> RevenueDailies { get; set; }
             = new List<RevenueDaily>();
@@ -59,5 +60,8 @@ namespace QROrdering.Domain.Entities.RestaurantManagement
 
         public ICollection<Payment> Payments { get; set; }
             = new List<Payment>();
+
+        public User? NotificationManager { get; set; }
+
     }
 }

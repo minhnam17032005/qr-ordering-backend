@@ -1,15 +1,22 @@
-﻿using System.Security.Claims;
+﻿
+using System.Security.Claims;
 using System.Text;
+using Hangfire;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using QROrdering.API.Hubs;
 using QROrdering.API.Middleware;
 using QROrdering.Application.Authentication;
 using QROrdering.Application.Authentication.Interfaces;
 using QROrdering.Application.Authorization.Interfaces;
 using QROrdering.Application.Common.Configurations;
 using QROrdering.Application.Common.Interfaces;
+using QROrdering.Application.History.OrderArchiving.Interfaces;
+using QROrdering.Application.History.OrderHistories;
+using QROrdering.Application.History.OrderHistories.Interfaces;
 using QROrdering.Application.Membership;
 using QROrdering.Application.Membership.Interfaces;
 using QROrdering.Application.Ordering.CustomerSessions;
@@ -30,12 +37,20 @@ using QROrdering.Application.RestaurantManagement.Categories;
 using QROrdering.Application.RestaurantManagement.Categories.Interfaces;
 using QROrdering.Application.RestaurantManagement.Products;
 using QROrdering.Application.RestaurantManagement.Products.Interfaces;
+using QROrdering.Application.RestaurantManagement.Restaurants;
+using QROrdering.Application.RestaurantManagement.Restaurants.Interfaces;
+using QROrdering.Application.RestaurantManagement.Statistics;
+using QROrdering.Application.RestaurantManagement.Statistics.Interfaces;
 using QROrdering.Domain.Entities.Platform;
 using QROrdering.Infrastructure.Authentication;
 using QROrdering.Infrastructure.Authorization;
+using QROrdering.Infrastructure.BackgroundJobs;
 using QROrdering.Infrastructure.Configurations;
 using QROrdering.Infrastructure.Email;
+using QROrdering.Infrastructure.History.OrderArchiving;
+using QROrdering.Infrastructure.History.OrderHistories;
 using QROrdering.Infrastructure.Membership;
+using QROrdering.Infrastructure.Notification;
 using QROrdering.Infrastructure.Ordering.CustomerSessions;
 using QROrdering.Infrastructure.Ordering.Orders;
 using QROrdering.Infrastructure.Ordering.Payments;
@@ -47,8 +62,9 @@ using QROrdering.Infrastructure.Platform.Users;
 using QROrdering.Infrastructure.Redis;
 using QROrdering.Infrastructure.RestaurantManagement.Categories;
 using QROrdering.Infrastructure.RestaurantManagement.Products;
+using QROrdering.Infrastructure.RestaurantManagement.Restaurants;
+using QROrdering.Infrastructure.RestaurantManagement.Statistics;
 using StackExchange.Redis;
-
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -63,7 +79,7 @@ builder.Services.Configure<CacheSettings>(
     builder.Configuration.GetSection("CacheSettings"));
 
 builder.Services.Configure<EmailSettings>(
-    builder.Configuration.GetSection("EmailSettings")); 
+    builder.Configuration.GetSection("EmailSettings"));
 
 builder.Services.Configure<OtpSettings>(
     builder.Configuration.GetSection("OtpSettings"));
@@ -74,73 +90,150 @@ builder.Services.Configure<AppSettings>(
 var jwtSettings = builder.Configuration
     .GetSection("Jwt")
     .Get<JwtSettings>()
-    ?? throw new Exception("Jwt configuration is missing.");
+    ?? throw new InvalidOperationException(
+        "Jwt configuration is missing.");
 
+builder.Services.Configure<OrderHistoryArchiveSettings>(
+    builder.Configuration.GetSection(
+        OrderHistoryArchiveSettings.SectionName));
 
 // =========================
 // DbContext
 // =========================
 
-builder.Services.AddDbContext<QROrderingDbContext>(options =>
-    options.UseSqlServer(
-        builder.Configuration.GetConnectionString("DefaultConnection")));
+var connectionString = builder.Configuration
+    .GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException(
+        "Database connection string is missing.");
 
+builder.Services.AddDbContext<QROrderingDbContext>(options =>
+    options.UseSqlServer(connectionString));
+
+// =========================
 // Redis
+// =========================
+
 builder.Services.AddSingleton<IConnectionMultiplexer>(
     ConnectionMultiplexer.Connect(
         builder.Configuration["Redis:ConnectionString"]
-        ?? throw new Exception("Redis configuration is missing.")
-    ));
+        ?? throw new InvalidOperationException(
+            "Redis configuration is missing.")));
 
 builder.Services.AddMemoryCache();
 
+// =========================
+// Hangfire Configuration
+// =========================
+
+var archiveSettings = builder.Configuration
+    .GetSection(OrderHistoryArchiveSettings.SectionName)
+    .Get<OrderHistoryArchiveSettings>()
+    ?? throw new InvalidOperationException(
+        "OrderHistoryArchive configuration is missing.");
+
+if (archiveSettings.RetentionDays <= 0)
+{
+    throw new InvalidOperationException(
+        "OrderHistoryArchive RetentionDays must be greater than 0.");
+}
+
+if (archiveSettings.BatchSize <= 0)
+{
+    throw new InvalidOperationException(
+        "OrderHistoryArchive BatchSize must be greater than 0.");
+}
+
+if (string.IsNullOrWhiteSpace(archiveSettings.CronExpression))
+{
+    throw new InvalidOperationException(
+        "OrderHistoryArchive CronExpression is missing.");
+}
+
+if (string.IsNullOrWhiteSpace(archiveSettings.TimeZone))
+{
+    throw new InvalidOperationException(
+        "OrderHistoryArchive TimeZone is missing.");
+}
+
+builder.Services.AddHangfire(configuration =>
+{
+    configuration
+        .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+        .UseSimpleAssemblyNameTypeSerializer()
+        .UseRecommendedSerializerSettings()
+        .UseSqlServerStorage(connectionString);
+});
+
+if (archiveSettings.Enabled)
+{
+    builder.Services.AddHangfireServer();
+}
 
 // =========================
-// Authentication Services
+// Repository Registration
 // =========================
 
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IUserSessionRepository, UserSessionRepository>();
-builder.Services.AddScoped<IPlatformAdminRepository,PlatformAdminRepository>();
-builder.Services.AddScoped<IPlatformAdminSessionRepository,PlatformAdminSessionRepository>();
-builder.Services.AddScoped<IPlatformRestaurantRepository,PlatformRestaurantRepository>();
-builder.Services.AddScoped<IPlatformUserRepository,PlatformUserRepository>();
-builder.Services.AddScoped<IPlatformServiceRegistrationRepository,PlatformServiceRegistrationRepository>();
+
+builder.Services.AddScoped<IPlatformAdminRepository, PlatformAdminRepository>();
+builder.Services.AddScoped<IPlatformAdminSessionRepository, PlatformAdminSessionRepository>();
+builder.Services.AddScoped<IPlatformRestaurantRepository, PlatformRestaurantRepository>();
+builder.Services.AddScoped<IPlatformUserRepository, PlatformUserRepository>();
+builder.Services.AddScoped<IPlatformServiceRegistrationRepository, PlatformServiceRegistrationRepository>();
+
 builder.Services.AddScoped<ICustomerSessionRepository, CustomerSessionRepository>();
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
 
-
+builder.Services.AddScoped<IStatisticsRepository, StatisticsRepository>();
+builder.Services.AddScoped<IRestaurantRepository, RestaurantRepository>();
+builder.Services.AddScoped<IOrderHistoryRepository, OrderHistoryRepository>();
+builder.Services.AddScoped<IOrderArchiveRepository, OrderArchiveRepository>();
 
 // Authorization
-builder.Services.AddScoped<IRoleRepository,RoleRepository>();
-// Membership
-builder.Services.AddScoped<IRestaurantMemberRepository,RestaurantMemberRepository>();
-builder.Services.AddScoped<IMemberRoleRepository,MemberRoleRepository>();
+builder.Services.AddScoped<IRoleRepository, RoleRepository>();
 
+// Membership
+builder.Services.AddScoped<IRestaurantMemberRepository, RestaurantMemberRepository>();
+builder.Services.AddScoped<IMemberRoleRepository, MemberRoleRepository>();
+
+// Restaurant Management
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
 
-
+// =========================
+// Application Services
+// =========================
 
 builder.Services.AddScoped<IPasswordService, PasswordService>();
 builder.Services.AddScoped<IHashService, HashService>();
 
 builder.Services.AddSingleton<IRedisService, RedisService>();
 builder.Services.AddScoped<ISessionCacheService, SessionCacheService>();
-builder.Services.AddScoped<IPlatformAdminAuthService,PlatformAdminAuthService>();
-builder.Services.AddScoped<IPlatformAdminSessionCacheService,PlatformAdminSessionCacheService>();
-builder.Services.AddScoped<IPlatformRestaurantService,PlatformRestaurantService>();
-builder.Services.AddScoped<IPlatformUserService,PlatformUserService>();
-builder.Services.AddScoped<IPlatformServiceRegistrationService,PlatformServiceRegistrationService>();
+
+builder.Services.AddScoped<IPlatformAdminAuthService, PlatformAdminAuthService>();
+builder.Services.AddScoped<IPlatformAdminSessionCacheService, PlatformAdminSessionCacheService>();
+
+builder.Services.AddScoped<IPlatformRestaurantService, PlatformRestaurantService>();
+builder.Services.AddScoped<IPlatformUserService, PlatformUserService>();
+builder.Services.AddScoped<IPlatformServiceRegistrationService, PlatformServiceRegistrationService>();
+
 builder.Services.AddScoped<IRestaurantMembershipService, RestaurantMembershipService>();
+
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<IProductService, ProductService>();
+
 builder.Services.AddScoped<ICustomerSessionService, CustomerSessionService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
+
+builder.Services.AddScoped<IStatisticsService, StatisticsService>();
+builder.Services.AddScoped<IRestaurantService, RestaurantService>();
+builder.Services.AddScoped<IOrderHistoryService, OrderHistoryService>();
+builder.Services.AddScoped<IOrderArchiveService, OrderArchiveService>();
 
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IOtpService, OtpService>();
@@ -152,6 +245,23 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 
 builder.Services.AddScoped<JwtAuthEvents>();
 
+// =========================
+// Background Jobs
+// =========================
+
+//builder.Services.AddTransient<OrderHistoryArchiveJob>();
+
+// =========================
+// Notification
+// =========================
+
+builder.Services.AddScoped<INotificationRecipientRepository, NotificationRecipientRepository>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<INotificationSender, SignalRNotificationSender>();
+
+// SignalR
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<IUserIdProvider, CustomUserIdProvider>();
 
 // =========================
 // Current User / Request Info
@@ -167,10 +277,10 @@ builder.Services.AddScoped<
     IRequestInfoService,
     RequestInfoService>();
 
-
 // =========================
 // JWT Authentication
 // =========================
+
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -209,13 +319,11 @@ builder.Services
 
 builder.Services.AddAuthorization();
 
-
 // =========================
 // Controllers
 // =========================
 
 builder.Services.AddControllers();
-
 
 // =========================
 // Swagger / OpenAPI
@@ -225,7 +333,6 @@ builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddSwaggerGen(c =>
 {
-    // API information
     c.SwaggerDoc("v1", new OpenApiInfo
     {
         Title = "QROrdering API",
@@ -270,6 +377,10 @@ builder.Services.AddSwaggerGen(c =>
 
 var app = builder.Build();
 
+if (app.Environment.IsDevelopment())
+{
+    app.UseHangfireDashboard("/hangfire");
+}
 /*using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider
@@ -300,18 +411,43 @@ var app = builder.Build();
 };*/
 
 // =========================
+// Hangfire - Recurring Jobs
+// =========================
+if (archiveSettings.Enabled)
+{
+    var timeZone = TimeZoneInfo.FindSystemTimeZoneById(
+        archiveSettings.TimeZone);
+
+    RecurringJob.AddOrUpdate<OrderHistoryArchiveJob>(
+        "order-history-archive",
+        job => job.ExecuteAsync(),
+        archiveSettings.CronExpression,
+        new RecurringJobOptions
+        {
+            TimeZone = timeZone
+        });
+
+    app.Logger.LogInformation(
+        "Order History Archive recurring job registered. Cron: {CronExpression}",
+        archiveSettings.CronExpression);
+}
+else
+{
+    app.Logger.LogWarning(
+        "Order History Archive is disabled. Recurring job was not registered.");
+}
+
+// =========================
 // Global Exception Middleware
 // =========================
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
-
 
 // =========================
 // Response Time Middleware
 // =========================
 
 app.UseMiddleware<ResponseTimeMiddleware>();
-
 
 // =========================
 // Swagger
@@ -330,7 +466,6 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-
 // =========================
 // HTTPS
 // =========================
@@ -345,6 +480,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 
+app.MapHub<NotificationHub>("/hubs/notifications");
 
 // =========================
 // Run Application

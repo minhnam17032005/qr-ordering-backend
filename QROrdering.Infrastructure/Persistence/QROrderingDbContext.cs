@@ -60,7 +60,6 @@ namespace QROrdering.Infrastructure.Persistence
         public DbSet<Order> Orders => Set<Order>();
         public DbSet<OrderItem> OrderItems => Set<OrderItem>();
         public DbSet<Payment> Payments => Set<Payment>();
-        public DbSet<Notification> Notifications => Set<Notification>();
         public DbSet<OrderHistory> OrderHistories => Set<OrderHistory>();
         public DbSet<OrderItemHistory> OrderItemHistories => Set<OrderItemHistory>();
 

@@ -26,10 +26,9 @@ namespace QROrdering.Infrastructure.Persistence.Configurations
             // ============================================================
             // PROPERTIES
             // ============================================================
-
             builder.Property(x => x.ProductName)
-                .IsRequired()
-                .HasMaxLength(200);
+                       .IsRequired()
+                       .HasMaxLength(200);
 
             builder.Property(x => x.Quantity)
                 .IsRequired();
@@ -37,6 +36,9 @@ namespace QROrdering.Infrastructure.Persistence.Configurations
             builder.Property(x => x.UnitPrice)
                 .IsRequired()
                 .HasPrecision(18, 2);
+
+            builder.Property(x => x.Note)
+                .HasMaxLength(500);
 
             builder.Property(x => x.Status)
                 .IsRequired();
@@ -50,7 +52,7 @@ namespace QROrdering.Infrastructure.Persistence.Configurations
             builder.HasIndex(x => x.OrderHistoryId);
 
             // Tìm lịch sử theo Product gốc nếu có nhu cầu
-            builder.HasIndex(x => x.ProductId);
+            //builder.HasIndex(x => x.ProductId);
 
 
             // ============================================================

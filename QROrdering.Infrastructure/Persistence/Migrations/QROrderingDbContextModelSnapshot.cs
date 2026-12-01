@@ -185,18 +185,21 @@ namespace QROrdering.Infrastructure.Migrations
                         .HasColumnType("datetime2")
                         .HasDefaultValueSql("GETUTCDATE()");
 
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("OrderCode")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("OrderCreatedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<Guid>("OrderId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("OrderStatus")
-                        .HasColumnType("int");
-
-                    b.Property<int>("PaymentMethod")
                         .HasColumnType("int");
 
                     b.Property<Guid>("RestaurantId")
@@ -214,11 +217,10 @@ namespace QROrdering.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("OrderId");
+                    b.HasIndex("RestaurantId", "OrderCreatedAt");
 
-                    b.HasIndex("RestaurantId", "CreatedAt");
-
-                    b.HasIndex("RestaurantId", "OrderId");
+                    b.HasIndex("RestaurantId", "OrderId")
+                        .IsUnique();
 
                     b.ToTable("OrderHistories", (string)null);
                 });
@@ -234,6 +236,10 @@ namespace QROrdering.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
                         .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<Guid>("OrderHistoryId")
                         .HasColumnType("uniqueidentifier");
@@ -262,8 +268,6 @@ namespace QROrdering.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("OrderHistoryId");
-
-                    b.HasIndex("ProductId");
 
                     b.ToTable("OrderItemHistories", (string)null);
                 });
@@ -399,61 +403,6 @@ namespace QROrdering.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("RestaurantMembers", (string)null);
-                });
-
-            modelBuilder.Entity("QROrdering.Domain.Entities.Ordering.Notification", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasDefaultValueSql("NEWSEQUENTIALID()");
-
-                    b.Property<string>("Content")
-                        .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("GETUTCDATE()");
-
-                    b.Property<bool>("IsRead")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(false);
-
-                    b.Property<Guid?>("OrderId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("RestaurantId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<int>("Type")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<Guid?>("UserId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("OrderId");
-
-                    b.HasIndex("RestaurantId");
-
-                    b.HasIndex("UserId");
-
-                    b.HasIndex("RestaurantId", "OrderId");
-
-                    b.ToTable("Notifications", (string)null);
                 });
 
             modelBuilder.Entity("QROrdering.Domain.Entities.Ordering.Order", b =>
@@ -612,51 +561,6 @@ namespace QROrdering.Infrastructure.Migrations
                     b.HasIndex("RestaurantId", "CustomerSessionId");
 
                     b.ToTable("Payments", (string)null);
-                });
-
-            modelBuilder.Entity("QROrdering.Domain.Entities.Ordering.RevenueDaily", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasDefaultValueSql("NEWSEQUENTIALID()");
-
-                    b.Property<int>("CancelledOrders")
-                        .HasColumnType("int");
-
-                    b.Property<int>("CompletedOrders")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("GETUTCDATE()");
-
-                    b.Property<Guid>("RestaurantId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTime>("RevenueDate")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("TotalItemsSold")
-                        .HasColumnType("int");
-
-                    b.Property<int>("TotalOrders")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("TotalRevenue")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("RestaurantId", "RevenueDate")
-                        .IsUnique();
-
-                    b.ToTable("RevenueDaily", (string)null);
                 });
 
             modelBuilder.Entity("QROrdering.Domain.Entities.Platform.PlatformAdmin", b =>
@@ -1005,6 +909,9 @@ namespace QROrdering.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<Guid?>("NotificationManagerUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("PhoneNumber")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1018,6 +925,8 @@ namespace QROrdering.Infrastructure.Migrations
                     b.HasIndex("Email");
 
                     b.HasIndex("Name");
+
+                    b.HasIndex("NotificationManagerUserId");
 
                     b.ToTable("Restaurants", (string)null);
                 });
@@ -1065,6 +974,51 @@ namespace QROrdering.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("RestaurantTables", (string)null);
+                });
+
+            modelBuilder.Entity("QROrdering.Domain.Entities.RestaurantManagement.RevenueDaily", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+                    b.Property<int>("CancelledOrders")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CompletedOrders")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<Guid>("RestaurantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("RevenueDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TotalItemsSold")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TotalOrders")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("TotalRevenue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RestaurantId", "RevenueDate")
+                        .IsUnique();
+
+                    b.ToTable("RevenueDaily", (string)null);
                 });
 
             modelBuilder.Entity("UserSession", b =>
@@ -1179,13 +1133,6 @@ namespace QROrdering.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
-                    b.HasOne("QROrdering.Domain.Entities.Ordering.Order", null)
-                        .WithMany()
-                        .HasForeignKey("RestaurantId", "OrderId")
-                        .HasPrincipalKey("RestaurantId", "Id")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-
                     b.Navigation("Restaurant");
                 });
 
@@ -1234,32 +1181,6 @@ namespace QROrdering.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("Restaurant");
-
-                    b.Navigation("User");
-                });
-
-            modelBuilder.Entity("QROrdering.Domain.Entities.Ordering.Notification", b =>
-                {
-                    b.HasOne("QROrdering.Domain.Entities.RestaurantManagement.Restaurant", "Restaurant")
-                        .WithMany("Notifications")
-                        .HasForeignKey("RestaurantId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-
-                    b.HasOne("QROrdering.Domain.Entities.Identity.User", "User")
-                        .WithMany("Notifications")
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.NoAction);
-
-                    b.HasOne("QROrdering.Domain.Entities.Ordering.Order", "Order")
-                        .WithMany("Notifications")
-                        .HasForeignKey("RestaurantId", "OrderId")
-                        .HasPrincipalKey("RestaurantId", "Id")
-                        .OnDelete(DeleteBehavior.NoAction);
-
-                    b.Navigation("Order");
 
                     b.Navigation("Restaurant");
 
@@ -1323,17 +1244,6 @@ namespace QROrdering.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("CustomerSession");
-
-                    b.Navigation("Restaurant");
-                });
-
-            modelBuilder.Entity("QROrdering.Domain.Entities.Ordering.RevenueDaily", b =>
-                {
-                    b.HasOne("QROrdering.Domain.Entities.RestaurantManagement.Restaurant", "Restaurant")
-                        .WithMany("RevenueDailies")
-                        .HasForeignKey("RestaurantId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
 
                     b.Navigation("Restaurant");
                 });
@@ -1405,10 +1315,31 @@ namespace QROrdering.Infrastructure.Migrations
                     b.Navigation("Restaurant");
                 });
 
+            modelBuilder.Entity("QROrdering.Domain.Entities.RestaurantManagement.Restaurant", b =>
+                {
+                    b.HasOne("QROrdering.Domain.Entities.Identity.User", "NotificationManager")
+                        .WithMany()
+                        .HasForeignKey("NotificationManagerUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("NotificationManager");
+                });
+
             modelBuilder.Entity("QROrdering.Domain.Entities.RestaurantManagement.RestaurantTable", b =>
                 {
                     b.HasOne("QROrdering.Domain.Entities.RestaurantManagement.Restaurant", "Restaurant")
                         .WithMany("RestaurantTables")
+                        .HasForeignKey("RestaurantId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Restaurant");
+                });
+
+            modelBuilder.Entity("QROrdering.Domain.Entities.RestaurantManagement.RevenueDaily", b =>
+                {
+                    b.HasOne("QROrdering.Domain.Entities.RestaurantManagement.Restaurant", "Restaurant")
+                        .WithMany("RevenueDailies")
                         .HasForeignKey("RestaurantId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
@@ -1453,8 +1384,6 @@ namespace QROrdering.Infrastructure.Migrations
 
             modelBuilder.Entity("QROrdering.Domain.Entities.Identity.User", b =>
                 {
-                    b.Navigation("Notifications");
-
                     b.Navigation("RestaurantMembers");
 
                     b.Navigation("UserSessions");
@@ -1467,8 +1396,6 @@ namespace QROrdering.Infrastructure.Migrations
 
             modelBuilder.Entity("QROrdering.Domain.Entities.Ordering.Order", b =>
                 {
-                    b.Navigation("Notifications");
-
                     b.Navigation("OrderItems");
                 });
 
@@ -1494,8 +1421,6 @@ namespace QROrdering.Infrastructure.Migrations
                     b.Navigation("Categories");
 
                     b.Navigation("CustomerSessions");
-
-                    b.Navigation("Notifications");
 
                     b.Navigation("OrderHistories");
 

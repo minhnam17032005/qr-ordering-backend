@@ -1,5 +1,6 @@
 ﻿using System.Security.Cryptography;
 using QROrdering.Application.Common.Interfaces;
+using QROrdering.Application.Common.Notifications;
 using QROrdering.Application.Common.Pagination;
 using QROrdering.Application.Exceptions;
 using QROrdering.Application.Ordering.CustomerSessions.DTOs.Responses;
@@ -20,24 +21,28 @@ namespace QROrdering.Application.Ordering.Orders
         private readonly IUnitOfWork _unitOfWork;
         private readonly IHashService _hashService;
         private readonly IPaymentRepository _paymentRepository;
+        private readonly INotificationService _notificationService;
 
         public OrderService(
             IOrderRepository orderRepository,
             ICustomerSessionRepository sessionRepository,
             IUnitOfWork unitOfWork,
             IHashService hashService,
-            IPaymentRepository paymentRepository)
+            IPaymentRepository paymentRepository,
+            INotificationService notificationService)
         {
             _orderRepository = orderRepository;
             _sessionRepository = sessionRepository;
-            _paymentRepository = paymentRepository; 
+            _paymentRepository = paymentRepository;
             _unitOfWork = unitOfWork;
             _hashService = hashService;
+            _notificationService = notificationService;
         }
 
         // ============================================================
         // CUSTOMER APIs
         // ============================================================
+
 
         public async Task<OrderDetailResponse> CreateOrderAsync(
             OrderCreateRequest request,
@@ -48,6 +53,7 @@ namespace QROrdering.Application.Ordering.Orders
             var sessionInfo = await GetActiveSessionAsync(sessionToken);
 
             Guid orderId;
+            string orderCode;
 
             await _unitOfWork.BeginTransactionAsync();
 
@@ -141,6 +147,7 @@ namespace QROrdering.Application.Ordering.Orders
                 await _orderRepository.AddAsync(order);
 
                 orderId = order.Id;
+                orderCode = order.OrderCode;
 
                 // Đơn hàng mới làm thay đổi số tiền phải thanh toán.
                 // Payment Pending cũ phải chuyển thành Failed.
@@ -157,6 +164,17 @@ namespace QROrdering.Application.Ordering.Orders
                 await _unitOfWork.RollbackTransactionAsync();
                 throw;
             }
+
+            // Gửi thông báo sau khi transaction đã commit thành công.
+            await _notificationService.NotifyRestaurantManagerAsync(
+                new NotificationMessage
+                {
+                    Type = "NewOrder",
+                    Title = "Có đơn hàng mới",
+                    Content = $"Đơn hàng {orderCode} vừa được tạo.",
+                    RestaurantId = sessionInfo.RestaurantId,
+                    ReferenceId = orderId
+                });
 
             // Truy vấn response sau khi transaction đã hoàn tất.
             var response = await _orderRepository.GetRestaurantOrderByIdAsync(

@@ -1,6 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using QROrdering.Domain.Entities.Ordering;
+using QROrdering.Domain.Entities.RestaurantManagement;
 
 namespace QROrdering.Infrastructure.Persistence.Configurations
 {

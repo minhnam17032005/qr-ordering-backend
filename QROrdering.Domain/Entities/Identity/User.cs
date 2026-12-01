@@ -24,7 +24,5 @@ namespace QROrdering.Domain.Entities.Identity
             = new List<UserSession>();
         public ICollection<RestaurantMember> RestaurantMembers { get; set; }
             = new List<RestaurantMember>();
-        public ICollection<Notification> Notifications { get; set; }
-            = new List<Notification>();
     }
 }

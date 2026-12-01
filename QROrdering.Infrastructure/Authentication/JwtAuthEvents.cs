@@ -123,5 +123,23 @@ namespace QROrdering.Infrastructure.Authentication
 
             await context.Response.WriteAsJsonAsync(response);
         }
+
+        public override Task MessageReceived(MessageReceivedContext context)
+        {
+            var accessToken =
+                context.Request.Query["access_token"];
+
+            var requestPath =
+                context.HttpContext.Request.Path;
+
+            if (!string.IsNullOrEmpty(accessToken) &&
+                requestPath.StartsWithSegments(
+                    "/hubs/notifications"))
+            {
+                context.Token = accessToken;
+            }
+
+            return base.MessageReceived(context);
+        }
     }
 }
