@@ -41,6 +41,7 @@ using QROrdering.Application.RestaurantManagement.Restaurants;
 using QROrdering.Application.RestaurantManagement.Restaurants.Interfaces;
 using QROrdering.Application.RestaurantManagement.Statistics;
 using QROrdering.Application.RestaurantManagement.Statistics.Interfaces;
+using QROrdering.Domain.Entities.Identity;
 using QROrdering.Domain.Entities.Platform;
 using QROrdering.Infrastructure.Authentication;
 using QROrdering.Infrastructure.Authorization;
@@ -381,6 +382,7 @@ if (app.Environment.IsDevelopment())
 {
     app.UseHangfireDashboard("/hangfire");
 }
+
 /*using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider
@@ -389,7 +391,8 @@ if (app.Environment.IsDevelopment())
     var passwordService = scope.ServiceProvider
         .GetRequiredService<IPasswordService>();
 
-    if (!context.PlatformAdmins.Any())
+    // Seed PlatformAdmin
+    if (!context.PlatformAdmins.Any(x => x.Username == "admin"))
     {
         var platformAdmin = new PlatformAdmin
         {
@@ -406,9 +409,31 @@ if (app.Environment.IsDevelopment())
         };
 
         context.PlatformAdmins.Add(platformAdmin);
-        context.SaveChanges();
     }
-};*/
+
+    // Seed User
+    if (!context.Users.Any(x => x.Username == "nam"))
+    {
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            FullName = "nam",
+            Username = "nam",
+            Email = "namcoder2005@gmail.com",
+            PasswordHash = passwordService.Hash("12345678"),
+            PhoneNumber = "0343721920",
+            AvatarUrl = null,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = null
+        };
+
+        context.Users.Add(user);
+    }
+
+    context.SaveChanges();
+}*/
+
 
 // =========================
 // Hangfire - Recurring Jobs
