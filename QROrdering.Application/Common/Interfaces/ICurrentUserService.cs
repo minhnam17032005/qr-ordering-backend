@@ -14,6 +14,7 @@ namespace QROrdering.Application.Common.Interfaces
         string Jti { get; }
         long IssuedAt { get; }
         string ExpiredAtString { get; }
+        string UserType { get; }
         List<string> Roles { get; }
         bool IsAuthenticated { get; }
     }

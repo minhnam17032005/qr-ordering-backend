@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using QROrdering.Domain.Entities.Authorization.Default;
 using QROrdering.Domain.Enums;
 
 namespace QROrdering.Domain.Entities.Authorization
@@ -19,5 +20,8 @@ namespace QROrdering.Domain.Entities.Authorization
 
         public ICollection<RolePermission> RolePermissions { get; set; }
             = new List<RolePermission>();
+
+        public ICollection<RoleDefinitionPermission> RoleDefinitionPermissions
+        { get; set; } = new List<RoleDefinitionPermission>();
     }
 }

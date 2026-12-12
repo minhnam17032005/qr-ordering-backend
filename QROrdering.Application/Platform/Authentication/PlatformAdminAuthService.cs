@@ -295,10 +295,12 @@ namespace QROrdering.Application.Platform.Authentication
         {
             var platformAdminId = _currentUser.UserId;
 
-            var sessions =
-                await _platformAdminSessionRepository.GetActiveByPlatformAdminIdAsync(platformAdminId);
+            var sessions = await _platformAdminSessionRepository
+                .GetActiveByPlatformAdminIdAsync(platformAdminId);
 
-            // REVOKE ALL SESSIONS
+            if (sessions.Count == 0)
+                return;
+
             var revokedAt = DateTime.UtcNow;
 
             foreach (var session in sessions)
@@ -306,14 +308,8 @@ namespace QROrdering.Application.Platform.Authentication
                 session.RevokedAt = revokedAt;
             }
 
-            // BLACKLIST CURRENT ACCESS TOKEN
-            await _jwtBlacklistService.BlacklistTokenAsync(
-                _currentUser.Jti,
-                _currentUser.ExpiredAtString);
-
             await _unitOfWork.SaveChangesAsync();
 
-            // INVALIDATE SESSION CACHE
             foreach (var session in sessions)
             {
                 await _platformAdminSessionCacheService
@@ -329,18 +325,19 @@ namespace QROrdering.Application.Platform.Authentication
         {
             var platformAdminId = _currentUser.UserId;
             var currentSessionId = _currentUser.SessionId;
+            var asOfUtc = DateTime.UtcNow;
 
-            var totalItems =
-                await _platformAdminSessionRepository
-                    .CountByPlatformAdminIdAsync(
-                        platformAdminId);
+            var totalItems = await _platformAdminSessionRepository
+                .CountActiveByPlatformAdminIdAsync(
+                    platformAdminId,
+                    asOfUtc);
 
-            var sessions =
-                await _platformAdminSessionRepository
-                    .GetPagedByPlatformAdminIdAsync(
-                        platformAdminId,
-                        request.Page,
-                        request.PageSize);
+            var sessions = await _platformAdminSessionRepository
+                .GetPagedActiveByPlatformAdminIdAsync(
+                    platformAdminId,
+                    request.Page,
+                    request.PageSize,
+                    asOfUtc);
 
             var items = sessions
                 .Select(session => new PlatformAdminSessionResponse
@@ -373,32 +370,47 @@ namespace QROrdering.Application.Platform.Authentication
         public async Task DeleteSessionAsync(Guid sessionId)
         {
             var platformAdminId = _currentUser.UserId;
+            var currentSessionId = _currentUser.SessionId;
 
-            var session =
-                await _platformAdminSessionRepository
-                    .GetByIdAsync(sessionId);
-
-            if (session == null)
+            // Không cho phép thu hồi session hiện tại
+            if (sessionId == currentSessionId)
             {
-                throw new NotFoundException(
-                    "Session không tồn tại.");
+                throw new BadRequestException(
+                    "Không thể thu hồi phiên đăng nhập hiện tại.");
             }
 
-            // OWNERSHIP CHECK
-            if (session.PlatformAdminId != platformAdminId)
+            var session = await _platformAdminSessionRepository
+                .GetByIdAsync(sessionId);
+
+            // Session không tồn tại hoặc không thuộc PlatformAdmin hiện tại
+            if (session == null ||
+                session.PlatformAdminId != platformAdminId)
             {
                 throw new NotFoundException(
-                    "Session không tồn tại.");
+                    "Không tìm thấy phiên đăng nhập tương ứng.");
             }
 
-            // REVOKE SESSION
+            // Session đã bị thu hồi hoặc hết hạn
+            if (session.RevokedAt != null ||
+                session.ExpiresAt <= DateTime.UtcNow)
+            {
+                throw new NotFoundException(
+                    "Không tìm thấy phiên đăng nhập tương ứng.");
+            }
+
+            // Thu hồi session
             session.RevokedAt = DateTime.UtcNow;
 
             await _unitOfWork.SaveChangesAsync();
 
-            // INVALIDATE SESSION CACHE
+            // Xóa session cache
             await _platformAdminSessionCacheService
                 .RemoveAsync(session.Id);
+
+            _logger.LogInformation(
+                "PlatformAdmin {PlatformAdminId} revoked session {SessionId}.",
+                platformAdminId,
+                sessionId);
         }
 
         public async Task SendChangePasswordOtpAsync()

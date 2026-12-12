@@ -10,15 +10,14 @@ using QROrdering.Application.Membership.Enums;
 using QROrdering.Application.Membership.Interfaces;
 using QROrdering.Domain.Entities.Identity;
 using QROrdering.Domain.Entities.Membership;
-using QROrdering.Domain.Enums;
-using QROrdering.Infrastructure.Membership.DTOs.Requests;
-using QROrdering.Infrastructure.Membership.DTOs.Responses;
 
 namespace QROrdering.Application.Membership
 {
     public class RestaurantMembershipService
         : IRestaurantMembershipService
     {
+        private const string AdminRoleDefinitionCode = "ADMIN";
+
         private readonly IRestaurantMemberRepository _restaurantMemberRepository;
         private readonly IUserRepository _userRepository;
         private readonly ICurrentUserService _currentUser;
@@ -539,8 +538,7 @@ namespace QROrdering.Application.Membership
                     IsActive = true
                 };
 
-                // UserRepository.AddAsync hiện tự SaveChangesAsync.
-                // Lệnh này vẫn nằm trong transaction đã mở ở trên.
+                // Add User vào DbContext, UnitOfWork chịu trách nhiệm SaveChanges.
                 await _userRepository.AddAsync(user);
 
                 var member = new RestaurantMember
@@ -669,12 +667,14 @@ namespace QROrdering.Application.Membership
 
             // 5. Không cho phép loại bỏ Admin cuối cùng của nhà hàng.
             var currentlyHasAdminRole = existingMemberRoles.Any(x =>
-                x.Role.Type == RoleType.Admin &&
+                x.Role.RoleDefinitionId != null &&
+                x.Role.RoleDefinition.Code == "ADMIN" &&
                 x.Role.IsActive &&
                 x.Role.RestaurantId == restaurantId);
 
             var willHaveAdminRole = requestedRoles.Any(role =>
-                role.Type == RoleType.Admin &&
+                role.RoleDefinitionId != null &&
+                role.RoleDefinition.Code == "ADMIN" &&
                 role.IsActive &&
                 role.RestaurantId == restaurantId);
 
@@ -850,11 +850,12 @@ namespace QROrdering.Application.Membership
 
             // Chỉ cần kiểm tra quy tắc Admin cuối cùng
             // khi member hiện có Role Admin đang active.
-            var hasActiveAdminRole = member.MemberRoles.Any(memberRole =>
-                memberRole.RestaurantId == restaurantId &&
-                memberRole.Role.RestaurantId == restaurantId &&
-                memberRole.Role.IsActive &&
-                memberRole.Role.Type == RoleType.Admin);
+            var hasActiveAdminRole = member.User.IsActive &&
+                    member.MemberRoles.Any(memberRole =>
+                    memberRole.RestaurantId == restaurantId &&
+                    memberRole.Role.RestaurantId == restaurantId &&
+                    memberRole.Role.IsActive &&
+                    memberRole.Role.RoleDefinition?.Code == AdminRoleDefinitionCode);
 
             await _unitOfWork.BeginTransactionAsync();
 
@@ -920,7 +921,6 @@ namespace QROrdering.Application.Membership
                 RoleId = role.Id,
                 Name = role.Name,
                 Description = role.Description,
-                Type = (int)role.Type,
                 IsActive = role.IsActive
             }).ToList();
         }
@@ -956,8 +956,7 @@ namespace QROrdering.Application.Membership
                         .Select(memberRole => new AccountRestaurantRoleResponse
                         {
                             RoleId = memberRole.RoleId,
-                            Name = memberRole.Role.Name,
-                            Type = (int)memberRole.Role.Type
+                            Name = memberRole.Role.Name
                         })
                         .DistinctBy(role => role.RoleId)
                         .ToList()

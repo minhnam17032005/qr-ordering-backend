@@ -67,21 +67,31 @@ namespace QROrdering.Infrastructure.Authentication
                 .FirstOrDefaultAsync(x => x.Id == sessionId);
         }
 
-        public async Task<int> CountByUserIdAsync(Guid userId)
+        public async Task<int> CountActiveByUserIdAsync(
+            Guid userId,
+            DateTime asOfUtc)
         {
             return await _context.UserSessions
-                .CountAsync(x => x.UserId == userId);
+                .CountAsync(x =>
+                    x.UserId == userId &&
+                    x.RevokedAt == null &&
+                    x.ExpiredAt > asOfUtc);
         }
 
-        public async Task<List<UserSession>> GetPagedByUserIdAsync(
-        Guid userId,
-        int page,
-        int pageSize)
+        public async Task<List<UserSession>> GetPagedActiveByUserIdAsync(
+            Guid userId,
+            int page,
+            int pageSize,
+            DateTime asOfUtc)
         {
             return await _context.UserSessions
                 .AsNoTracking()
-                .Where(x => x.UserId == userId)
+                .Where(x =>
+                    x.UserId == userId &&
+                    x.RevokedAt == null &&
+                    x.ExpiredAt > asOfUtc)
                 .OrderByDescending(x => x.CreatedAt)
+                .ThenBy(x => x.Id)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync();

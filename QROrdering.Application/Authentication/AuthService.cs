@@ -347,7 +347,9 @@ namespace QROrdering.Application.Authentication
             var sessions = await _userSessionRepository
                 .GetActiveByUserIdAsync(userId);
 
-            // REVOKE ALL SESSIONS
+            if (sessions.Count == 0)
+                return;
+
             var revokedAt = DateTime.UtcNow;
 
             foreach (var session in sessions)
@@ -355,14 +357,8 @@ namespace QROrdering.Application.Authentication
                 session.RevokedAt = revokedAt;
             }
 
-            // BLACKLIST CURRENT ACCESS TOKEN
-            await _jwtBlacklistService.BlacklistTokenAsync(
-                _currentUser.Jti,
-                _currentUser.ExpiredAtString);
-
             await _unitOfWork.SaveChangesAsync();
 
-            // INVALIDATE SESSION CACHE
             foreach (var session in sessions)
             {
                 await _sessionCacheService.RemoveAsync(session.Id);
@@ -406,20 +402,21 @@ namespace QROrdering.Application.Authentication
                 userId,
                 currentSessionId);
         }
-        public async Task<PagedResponse<UserSessionResponse>> GetSessionsAsync(
-        PagedRequest request)
+        public async Task<PagedResponse<UserSessionResponse>> GetSessionsAsync(PagedRequest request)
         {
             var userId = _currentUser.UserId;
             var currentSessionId = _currentUser.SessionId;
+            var asOfUtc = DateTime.UtcNow;
 
             var totalItems = await _userSessionRepository
-                .CountByUserIdAsync(userId);
+                .CountActiveByUserIdAsync(userId, asOfUtc);
 
             var sessions = await _userSessionRepository
-                .GetPagedByUserIdAsync(
+                .GetPagedActiveByUserIdAsync(
                     userId,
                     request.Page,
-                    request.PageSize);
+                    request.PageSize,
+                    asOfUtc);
 
             var items = sessions
                 .Select(session => new UserSessionResponse
@@ -452,30 +449,45 @@ namespace QROrdering.Application.Authentication
         public async Task DeleteSessionAsync(Guid sessionId)
         {
             var userId = _currentUser.UserId;
+            var currentSessionId = _currentUser.SessionId;
+
+            // Không cho phép thu hồi session hiện tại
+            if (sessionId == currentSessionId)
+            {
+                throw new BadRequestException(
+                    "Không thể thu hồi phiên đăng nhập hiện tại.");
+            }
 
             var session = await _userSessionRepository
                 .GetByIdAsync(sessionId);
 
-            if (session == null)
+            // Session không tồn tại hoặc không thuộc User hiện tại
+            if (session == null || session.UserId != userId)
             {
                 throw new NotFoundException(
-                    "Session không tồn tại.");
+                    "Không tìm thấy phiên đăng nhập tương ứng.");
             }
 
-            // OWNERSHIP CHECK
-            if (session.UserId != userId)
+            // Session đã bị thu hồi hoặc hết hạn
+            if (session.RevokedAt != null ||
+                session.ExpiredAt <= DateTime.UtcNow)
             {
                 throw new NotFoundException(
-                    "Session không tồn tại.");
+                    "Không tìm thấy phiên đăng nhập tương ứng.");
             }
 
-            // REVOKE SESSION
+            // Thu hồi session
             session.RevokedAt = DateTime.UtcNow;
 
             await _unitOfWork.SaveChangesAsync();
 
-            // INVALIDATE SESSION CACHE
+            // Xóa session cache
             await _sessionCacheService.RemoveAsync(session.Id);
+
+            _logger.LogInformation(
+                "User {UserId} revoked session {SessionId}.",
+                userId,
+                sessionId);
         }
 
         public async Task SendChangePasswordOtpAsync()

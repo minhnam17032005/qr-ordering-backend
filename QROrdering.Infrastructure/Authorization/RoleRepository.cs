@@ -32,6 +32,7 @@ namespace QROrdering.Infrastructure.Authorization
                 .Where(role =>
                     role.RestaurantId == restaurantId &&
                     roleIds.Contains(role.Id))
+                .Include(role => role.RoleDefinition)
                 .ToListAsync();
         }
 
@@ -46,6 +47,18 @@ namespace QROrdering.Infrastructure.Authorization
                 .OrderBy(role => role.Name)
                 .ThenBy(role => role.Id)
                 .ToListAsync();
+        }
+
+        public async Task<Role?> GetActiveAdminByRestaurantIdAsync(
+            Guid restaurantId)
+        {
+            return await _context.Roles
+                .AsNoTracking()
+                .SingleOrDefaultAsync(role =>
+                    role.RestaurantId == restaurantId &&
+                    role.IsActive &&
+                    role.RoleDefinition != null &&
+                    role.RoleDefinition.Code == "ADMIN");
         }
     }
 }

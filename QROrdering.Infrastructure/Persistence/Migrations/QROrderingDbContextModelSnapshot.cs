@@ -67,6 +67,63 @@ namespace QROrdering.Infrastructure.Migrations
                     b.ToTable("CustomerSessions", (string)null);
                 });
 
+            modelBuilder.Entity("QROrdering.Domain.Entities.Authorization.Default.RoleDefinition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("RoleDefinitions", (string)null);
+                });
+
+            modelBuilder.Entity("QROrdering.Domain.Entities.Authorization.Default.RoleDefinitionPermission", b =>
+                {
+                    b.Property<Guid>("RoleDefinitionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PermissionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("RoleDefinitionId", "PermissionId");
+
+                    b.HasIndex("PermissionId");
+
+                    b.ToTable("RoleDefinitionPermissions", (string)null);
+                });
+
             modelBuilder.Entity("QROrdering.Domain.Entities.Authorization.Permission", b =>
                 {
                     b.Property<Guid>("Id")
@@ -141,13 +198,15 @@ namespace QROrdering.Infrastructure.Migrations
                     b.Property<Guid>("RestaurantId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<int>("Type")
-                        .HasColumnType("int");
+                    b.Property<Guid?>("RoleDefinitionId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("RoleDefinitionId");
 
                     b.HasIndex("RestaurantId", "Name")
                         .IsUnique();
@@ -1095,6 +1154,25 @@ namespace QROrdering.Infrastructure.Migrations
                     b.Navigation("RestaurantTable");
                 });
 
+            modelBuilder.Entity("QROrdering.Domain.Entities.Authorization.Default.RoleDefinitionPermission", b =>
+                {
+                    b.HasOne("QROrdering.Domain.Entities.Authorization.Permission", "Permission")
+                        .WithMany("RoleDefinitionPermissions")
+                        .HasForeignKey("PermissionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("QROrdering.Domain.Entities.Authorization.Default.RoleDefinition", "RoleDefinition")
+                        .WithMany("RoleDefinitionPermissions")
+                        .HasForeignKey("RoleDefinitionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Permission");
+
+                    b.Navigation("RoleDefinition");
+                });
+
             modelBuilder.Entity("QROrdering.Domain.Entities.Authorization.Role", b =>
                 {
                     b.HasOne("QROrdering.Domain.Entities.RestaurantManagement.Restaurant", "Restaurant")
@@ -1103,7 +1181,14 @@ namespace QROrdering.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
+                    b.HasOne("QROrdering.Domain.Entities.Authorization.Default.RoleDefinition", "RoleDefinition")
+                        .WithMany("Roles")
+                        .HasForeignKey("RoleDefinitionId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.Navigation("Restaurant");
+
+                    b.Navigation("RoleDefinition");
                 });
 
             modelBuilder.Entity("QROrdering.Domain.Entities.Authorization.RolePermission", b =>
@@ -1365,8 +1450,17 @@ namespace QROrdering.Infrastructure.Migrations
                     b.Navigation("Payments");
                 });
 
+            modelBuilder.Entity("QROrdering.Domain.Entities.Authorization.Default.RoleDefinition", b =>
+                {
+                    b.Navigation("RoleDefinitionPermissions");
+
+                    b.Navigation("Roles");
+                });
+
             modelBuilder.Entity("QROrdering.Domain.Entities.Authorization.Permission", b =>
                 {
+                    b.Navigation("RoleDefinitionPermissions");
+
                     b.Navigation("RolePermissions");
                 });
 

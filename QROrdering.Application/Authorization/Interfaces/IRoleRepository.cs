@@ -13,5 +13,8 @@ namespace QROrdering.Application.Authorization.Interfaces
 
         Task<List<Role>> GetActiveByRestaurantIdAsync(
             Guid restaurantId);
+
+        Task<Role?> GetActiveAdminByRestaurantIdAsync(
+            Guid restaurantId);
     }
 }

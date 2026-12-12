@@ -23,15 +23,9 @@ namespace QROrdering.API.Controllers.Restaurants
         // ============================================================
 
         [HttpGet("overview")]
-        [ProducesResponseType(
-            typeof(ApiResponse<StatisticsOverviewResponse>),
-            StatusCodes.Status200OK)]
-        [ProducesResponseType(
-            typeof(ErrorResponse),
-            StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(
-            typeof(ErrorResponse),
-            StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse<StatisticsOverviewResponse>),StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ErrorResponse),StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorResponse),StatusCodes.Status404NotFound)]
         public async Task<ActionResult<ApiResponse<StatisticsOverviewResponse>>>
             GetOverview(
                 Guid restaurantId,
@@ -53,15 +47,9 @@ namespace QROrdering.API.Controllers.Restaurants
         // ============================================================
 
         [HttpGet("daily")]
-        [ProducesResponseType(
-            typeof(ApiResponse<List<DailyStatisticsResponse>>),
-            StatusCodes.Status200OK)]
-        [ProducesResponseType(
-            typeof(ErrorResponse),
-            StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(
-            typeof(ErrorResponse),
-            StatusCodes.Status404NotFound)]
+        [ProducesResponseType( typeof(ApiResponse<List<DailyStatisticsResponse>>),StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ErrorResponse),StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorResponse),StatusCodes.Status404NotFound)]
         public async Task<ActionResult<ApiResponse<List<DailyStatisticsResponse>>>>
             GetDaily(
                 Guid restaurantId,

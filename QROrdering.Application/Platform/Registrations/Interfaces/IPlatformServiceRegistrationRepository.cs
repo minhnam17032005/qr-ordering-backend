@@ -27,5 +27,10 @@ namespace QROrdering.Application.Platform.Registrations.Interfaces
 
         void Update(
             ServiceRegistration registration);
+
+        Task AddAsync(ServiceRegistration registration);
+
+        Task<bool> HasPendingRegistrationAsync(Guid userId);
+
     }
 }

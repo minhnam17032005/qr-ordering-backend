@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using QROrdering.Domain.Entities.Authorization;
+using QROrdering.Domain.Entities.Authorization.Default;
 using QROrdering.Domain.Entities.History;
 using QROrdering.Domain.Entities.Identity;
 using QROrdering.Domain.Entities.Membership;
@@ -50,6 +51,9 @@ namespace QROrdering.Infrastructure.Persistence
         public DbSet<Role> Roles => Set<Role>();
         public DbSet<Permission> Permissions => Set<Permission>();
         public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+
+        public DbSet<RoleDefinition> RoleDefinitions => Set<RoleDefinition>();
+        public DbSet<RoleDefinitionPermission> RoleDefinitionPermissions => Set<RoleDefinitionPermission>();
 
 
         // ============================================================

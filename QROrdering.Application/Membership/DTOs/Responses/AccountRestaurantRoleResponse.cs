@@ -12,6 +12,5 @@ namespace QROrdering.Application.Membership.DTOs.Responses
 
         public string Name { get; set; } = null!;
 
-        public int Type { get; set; }
     }
 }

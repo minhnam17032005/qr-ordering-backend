@@ -2,6 +2,7 @@
 
 using QROrdering.Application.Platform.Registrations.Interfaces;
 using QROrdering.Domain.Entities.Platform;
+using QROrdering.Domain.Enums;
 using QROrdering.Infrastructure.Persistence;
 
 namespace QROrdering.Infrastructure.Platform.Registrations
@@ -61,5 +62,20 @@ namespace QROrdering.Infrastructure.Platform.Registrations
             _context.ServiceRegistrations
                 .Update(registration);
         }
+
+
+        public async Task AddAsync(ServiceRegistration registration)
+        {
+            await _context.ServiceRegistrations.AddAsync(registration);
+        }
+
+        public async Task<bool> HasPendingRegistrationAsync(Guid userId)
+        {
+            return await _context.ServiceRegistrations
+                .AnyAsync(x =>
+                    x.UserId == userId &&
+                    x.Status == ServiceRegistrationStatus.Pending);
+        }
+
     }
 }

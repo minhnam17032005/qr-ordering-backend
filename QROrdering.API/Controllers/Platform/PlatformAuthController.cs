@@ -170,6 +170,7 @@ namespace QROrdering.API.Controllers.Platform
 
         [HttpPost("change-password/send-otp")]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ErrorResponse),StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
         public async Task<ActionResult<ApiResponse<object>>> SendChangePasswordOtp()

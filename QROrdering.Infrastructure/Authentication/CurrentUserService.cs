@@ -57,6 +57,11 @@ namespace QROrdering.Infrastructure.Authentication
             User?.FindFirst("exp")?.Value
             ?? string.Empty;
 
+        //loại tài khoản đăng nhập 
+        public string UserType =>
+            User?.FindFirst("user_type")?.Value
+            ?? string.Empty;
+
         // Lấy danh sách role từ JWT
         public List<string> Roles =>
             User?.FindAll(ClaimTypes.Role)

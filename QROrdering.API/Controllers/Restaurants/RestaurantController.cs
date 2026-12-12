@@ -1,6 +1,8 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using QROrdering.API.Extensions;
 using QROrdering.Application.Common.Responses;
+using QROrdering.Application.RestaurantManagement.Restaurants;
 using QROrdering.Application.RestaurantManagement.Restaurants.DTOs.Requests;
 using QROrdering.Application.RestaurantManagement.Restaurants.DTOs.Responses;
 using QROrdering.Application.RestaurantManagement.Restaurants.Interfaces;
@@ -12,11 +14,14 @@ namespace QROrdering.API.Controllers.Restaurants
     public class RestaurantController : ControllerBase
     {
         private readonly IRestaurantService _restaurantService;
+        private readonly IRestaurantRegistrationService _restaurantRegistrationService;
 
         public RestaurantController(
-            IRestaurantService restaurantService)
+        IRestaurantService restaurantService,
+        IRestaurantRegistrationService restaurantRegistrationService)
         {
             _restaurantService = restaurantService;
+            _restaurantRegistrationService = restaurantRegistrationService;
         }
 
         // ============================================================
@@ -24,12 +29,8 @@ namespace QROrdering.API.Controllers.Restaurants
         // ============================================================
 
         [HttpGet]
-        [ProducesResponseType(
-            typeof(ApiResponse<RestaurantResponse>),
-            StatusCodes.Status200OK)]
-        [ProducesResponseType(
-            typeof(ErrorResponse),
-            StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse<RestaurantResponse>),StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ErrorResponse),StatusCodes.Status404NotFound)]
         public async Task<ActionResult<ApiResponse<RestaurantResponse>>>
             GetById(Guid restaurantId)
         {
@@ -46,12 +47,8 @@ namespace QROrdering.API.Controllers.Restaurants
         // ============================================================
 
         [HttpPut]
-        [ProducesResponseType(
-            typeof(ApiResponse<RestaurantResponse>),
-            StatusCodes.Status200OK)]
-        [ProducesResponseType(
-            typeof(ErrorResponse),
-            StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse<RestaurantResponse>),StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ErrorResponse),StatusCodes.Status404NotFound)]
         public async Task<ActionResult<ApiResponse<RestaurantResponse>>>
             Update(
                 Guid restaurantId,
@@ -71,12 +68,8 @@ namespace QROrdering.API.Controllers.Restaurants
         // ============================================================
 
         [HttpGet("notification-manager/candidates")]
-        [ProducesResponseType(
-            typeof(ApiResponse<List<NotificationManagerCandidateResponse>>),
-            StatusCodes.Status200OK)]
-        [ProducesResponseType(
-            typeof(ErrorResponse),
-            StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse<List<NotificationManagerCandidateResponse>>),StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ErrorResponse),StatusCodes.Status404NotFound)]
         public async Task<
             ActionResult<ApiResponse<List<NotificationManagerCandidateResponse>>>>
             GetNotificationManagerCandidates(Guid restaurantId)
@@ -94,15 +87,9 @@ namespace QROrdering.API.Controllers.Restaurants
         // ============================================================
 
         [HttpPut("notification-manager")]
-        [ProducesResponseType(
-            typeof(ApiResponse<RestaurantResponse>),
-            StatusCodes.Status200OK)]
-        [ProducesResponseType(
-            typeof(ErrorResponse),
-            StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(
-            typeof(ErrorResponse),
-            StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse<RestaurantResponse>),StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ErrorResponse),StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorResponse),StatusCodes.Status404NotFound)]
         public async Task<ActionResult<ApiResponse<RestaurantResponse>>>
             AssignNotificationManager(
                 Guid restaurantId,
@@ -121,15 +108,9 @@ namespace QROrdering.API.Controllers.Restaurants
         // ============================================================
 
         [HttpDelete("notification-manager")]
-        [ProducesResponseType(
-            typeof(ApiResponse<RestaurantResponse>),
-            StatusCodes.Status200OK)]
-        [ProducesResponseType(
-            typeof(ErrorResponse),
-            StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(
-            typeof(ErrorResponse),
-            StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse<RestaurantResponse>),StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ErrorResponse),StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorResponse),StatusCodes.Status404NotFound)]
         public async Task<ActionResult<ApiResponse<RestaurantResponse>>>
             RemoveNotificationManager(Guid restaurantId)
         {
@@ -140,5 +121,29 @@ namespace QROrdering.API.Controllers.Restaurants
                 response,
                 "Hủy phân công người phụ trách nhận thông báo thành công.");
         }
+
+
+        // ============================================================
+        // CREATE RESTAURANT REGISTRATION
+        // ============================================================
+
+        [Authorize]
+        [HttpPost("~/api/restaurants/registrations")]
+        [ProducesResponseType(typeof(ApiResponse<CreateRestaurantRegistrationResponse>),StatusCodes.Status200OK)]
+        [ProducesResponseType( typeof(ErrorResponse),StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorResponse),StatusCodes.Status401Unauthorized)]
+        public async Task<
+            ActionResult<ApiResponse<CreateRestaurantRegistrationResponse>>>
+            CreateRegistration(
+                [FromBody] CreateRestaurantRegistrationRequest request)
+        {
+            var response = await _restaurantRegistrationService
+                .CreateAsync(request);
+
+            return this.ApiOk(
+                response,
+                "Gửi đơn đăng ký nhà hàng thành công.");
+        }
+
     }
 }

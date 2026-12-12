@@ -18,11 +18,14 @@
 
         Task<UserSession?> GetByIdAsync(Guid sessionId);
 
-        Task<int> CountByUserIdAsync(Guid userId);
+        Task<int> CountActiveByUserIdAsync(
+            Guid userId,
+            DateTime asOfUtc);
 
-        Task<List<UserSession>> GetPagedByUserIdAsync(
+        Task<List<UserSession>> GetPagedActiveByUserIdAsync(
             Guid userId,
             int page,
-            int pageSize);
+            int pageSize,
+            DateTime asOfUtc);
     }
 }

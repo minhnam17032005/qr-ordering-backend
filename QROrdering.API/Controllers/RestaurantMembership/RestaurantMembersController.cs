@@ -6,8 +6,7 @@ using QROrdering.Application.Common.Responses;
 using QROrdering.Application.Membership.DTOs.Requests;
 using QROrdering.Application.Membership.DTOs.Responses;
 using QROrdering.Application.Membership.Interfaces;
-using QROrdering.Infrastructure.Membership.DTOs.Requests;
-using QROrdering.Infrastructure.Membership.DTOs.Responses;
+
 
 namespace QROrdering.API.Controllers.Restaurants
 {

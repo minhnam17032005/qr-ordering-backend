@@ -71,6 +71,13 @@ namespace QROrdering.Infrastructure.Persistence.Configurations
                 .WithMany(x => x.Roles)
                 .HasForeignKey(x => x.RestaurantId)
                 .OnDelete(DeleteBehavior.NoAction);
+
+            // RoleDefinition 1 - N Role
+            builder.HasOne(x => x.RoleDefinition)
+                .WithMany(x => x.Roles)
+                .HasForeignKey(x => x.RoleDefinitionId)
+                .OnDelete(DeleteBehavior.NoAction);
+
         }
     }
 }

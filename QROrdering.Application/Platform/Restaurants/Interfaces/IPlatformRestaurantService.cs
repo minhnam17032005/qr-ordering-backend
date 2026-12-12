@@ -24,5 +24,9 @@ namespace QROrdering.Application.Platform.Restaurants.Interfaces
         Task ActivateRestaurantAsync(Guid restaurantId);
 
         Task DeactivateRestaurantAsync(Guid restaurantId);
+
+        Task AssignOwnerAsync(
+            Guid restaurantId,
+            AssignRestaurantOwnerRequest request);
     }
 }

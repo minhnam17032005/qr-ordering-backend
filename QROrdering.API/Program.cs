@@ -11,6 +11,7 @@ using QROrdering.API.Hubs;
 using QROrdering.API.Middleware;
 using QROrdering.Application.Authentication;
 using QROrdering.Application.Authentication.Interfaces;
+using QROrdering.Application.Authorization;
 using QROrdering.Application.Authorization.Interfaces;
 using QROrdering.Application.Common.Configurations;
 using QROrdering.Application.Common.Interfaces;
@@ -41,6 +42,7 @@ using QROrdering.Application.RestaurantManagement.Restaurants;
 using QROrdering.Application.RestaurantManagement.Restaurants.Interfaces;
 using QROrdering.Application.RestaurantManagement.Statistics;
 using QROrdering.Application.RestaurantManagement.Statistics.Interfaces;
+using QROrdering.Domain.Entities.Authorization.Default;
 using QROrdering.Domain.Entities.Identity;
 using QROrdering.Domain.Entities.Platform;
 using QROrdering.Infrastructure.Authentication;
@@ -196,6 +198,7 @@ builder.Services.AddScoped<IOrderArchiveRepository, OrderArchiveRepository>();
 
 // Authorization
 builder.Services.AddScoped<IRoleRepository, RoleRepository>();
+builder.Services.AddScoped<IRoleDefinitionRepository, RoleDefinitionRepository>();
 
 // Membership
 builder.Services.AddScoped<IRestaurantMemberRepository, RestaurantMemberRepository>();
@@ -221,8 +224,10 @@ builder.Services.AddScoped<IPlatformAdminSessionCacheService, PlatformAdminSessi
 builder.Services.AddScoped<IPlatformRestaurantService, PlatformRestaurantService>();
 builder.Services.AddScoped<IPlatformUserService, PlatformUserService>();
 builder.Services.AddScoped<IPlatformServiceRegistrationService, PlatformServiceRegistrationService>();
+builder.Services.AddScoped<IRestaurantRoleProvisioningService,RestaurantRoleProvisioningService>();
 
 builder.Services.AddScoped<IRestaurantMembershipService, RestaurantMembershipService>();
+builder.Services.AddScoped<IRestaurantRegistrationService,RestaurantRegistrationService>();
 
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<IProductService, ProductService>();
@@ -270,13 +275,9 @@ builder.Services.AddSingleton<IUserIdProvider, CustomUserIdProvider>();
 
 builder.Services.AddHttpContextAccessor();
 
-builder.Services.AddScoped<
-    ICurrentUserService,
-    CurrentUserService>();
+builder.Services.AddScoped<ICurrentUserService,CurrentUserService>();
 
-builder.Services.AddScoped<
-    IRequestInfoService,
-    RequestInfoService>();
+builder.Services.AddScoped<IRequestInfoService,RequestInfoService>();
 
 // =========================
 // JWT Authentication
@@ -434,6 +435,60 @@ if (app.Environment.IsDevelopment())
     context.SaveChanges();
 }*/
 
+/*// =========================
+// Seed Role Definitions
+// =========================
+
+using (var scope = app.Services.CreateScope())
+{
+    var context = scope.ServiceProvider
+        .GetRequiredService<QROrderingDbContext>();
+
+    var defaultRoles = new List<RoleDefinition>
+    {
+        new()
+        {
+            Id = Guid.NewGuid(),
+            Code = "ADMIN",
+            Name = "Admin",
+            Description = "Administrator with full restaurant management permissions.",
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        },
+        new()
+        {
+            Id = Guid.NewGuid(),
+            Code = "MANAGER",
+            Name = "Manager",
+            Description = "Manages restaurant operations and staff.",
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        },
+        new()
+        {
+            Id = Guid.NewGuid(),
+            Code = "STAFF",
+            Name = "Staff",
+            Description = "Handles daily restaurant operations.",
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        }
+    };
+
+    var existingCodes = await context.RoleDefinitions
+        .Select(x => x.Code)
+        .ToListAsync();
+
+    var rolesToAdd = defaultRoles
+        .Where(role => !existingCodes.Contains(role.Code))
+        .ToList();
+
+    if (rolesToAdd.Count > 0)
+    {
+        await context.RoleDefinitions.AddRangeAsync(rolesToAdd);
+        await context.SaveChangesAsync();
+    }
+}*/
 
 // =========================
 // Hangfire - Recurring Jobs

@@ -131,5 +131,24 @@ namespace QROrdering.API.Controllers.Platform
                 null,
                 "Ngừng hoạt động nhà hàng thành công.");
         }
+
+        //=== Assign Restaurant Owner ===//
+
+        [HttpPost("{restaurantId:guid}/owner")]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<ApiResponse<object>>> AssignOwner(
+            Guid restaurantId,
+            [FromBody] AssignRestaurantOwnerRequest request)
+        {
+            await _platformRestaurantService.AssignOwnerAsync(
+                restaurantId,
+                request);
+
+            return this.ApiOk<object>(
+                null,
+                "Gán Owner cho nhà hàng thành công.");
+        }
     }
 }

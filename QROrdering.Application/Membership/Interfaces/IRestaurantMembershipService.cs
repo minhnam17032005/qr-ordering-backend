@@ -1,8 +1,6 @@
 ﻿using QROrdering.Application.Common.Pagination;
 using QROrdering.Application.Membership.DTOs.Requests;
 using QROrdering.Application.Membership.DTOs.Responses;
-using QROrdering.Infrastructure.Membership.DTOs.Requests;
-using QROrdering.Infrastructure.Membership.DTOs.Responses;
 
 namespace QROrdering.Application.Membership.Interfaces
 {

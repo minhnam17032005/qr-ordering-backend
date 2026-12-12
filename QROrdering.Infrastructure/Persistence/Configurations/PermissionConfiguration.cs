@@ -54,6 +54,12 @@ namespace QROrdering.Infrastructure.Persistence.Configurations
             // ============================================================
             // RELATIONSHIPS
             // ============================================================
+
+            // Permission 1 - N RoleDefinitionPermission
+            builder.HasMany(x => x.RoleDefinitionPermissions)
+                .WithOne(x => x.Permission)
+                .HasForeignKey(x => x.PermissionId)
+                .OnDelete(DeleteBehavior.NoAction);
         }
     }
 }

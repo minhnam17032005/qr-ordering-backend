@@ -61,27 +61,31 @@ namespace QROrdering.Infrastructure.Platform.Authentication
                 .ToListAsync();
         }
 
-        public async Task<int> CountByPlatformAdminIdAsync(
-        Guid platformAdminId)
+        public async Task<int> CountActiveByPlatformAdminIdAsync(
+        Guid platformAdminId,
+        DateTime asOfUtc)
         {
             return await _context.PlatformAdminSessions
                 .CountAsync(x =>
                     x.PlatformAdminId == platformAdminId &&
                     x.RevokedAt == null &&
-                    x.ExpiresAt > DateTime.UtcNow);
+                    x.ExpiresAt > asOfUtc);
         }
 
-        public async Task<List<PlatformAdminSession>>GetPagedByPlatformAdminIdAsync(
+        public async Task<List<PlatformAdminSession>>GetPagedActiveByPlatformAdminIdAsync(
         Guid platformAdminId,
         int page,
-        int pageSize)
+        int pageSize,
+        DateTime asOfUtc)
         {
             return await _context.PlatformAdminSessions
+                .AsNoTracking()
                 .Where(x =>
                     x.PlatformAdminId == platformAdminId &&
                     x.RevokedAt == null &&
-                    x.ExpiresAt > DateTime.UtcNow)
+                    x.ExpiresAt > asOfUtc)
                 .OrderByDescending(x => x.LastActivityAt)
+                .ThenBy(x => x.Id)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync();

@@ -25,8 +25,8 @@ namespace QROrdering.Infrastructure.Membership
         }
 
         public async Task<bool> IsActiveAdminAsync(
-            Guid userId,
-            Guid restaurantId)
+        Guid userId,
+        Guid restaurantId)
         {
             return await _context.RestaurantMembers
                 .AsNoTracking()
@@ -39,7 +39,8 @@ namespace QROrdering.Infrastructure.Membership
                         memberRole.RestaurantId == restaurantId &&
                         memberRole.Role.RestaurantId == restaurantId &&
                         memberRole.Role.IsActive &&
-                        memberRole.Role.Type == RoleType.Admin));
+                        memberRole.Role.RoleDefinition != null &&
+                        memberRole.Role.RoleDefinition.Code == "ADMIN"));
         }
 
         public async Task<int> CountByRestaurantAsync(
@@ -83,6 +84,7 @@ namespace QROrdering.Infrastructure.Membership
                 .Include(member => member.User)
                 .Include(member => member.MemberRoles)
                     .ThenInclude(memberRole => memberRole.Role)
+                        .ThenInclude(role => role.RoleDefinition)
                 .FirstOrDefaultAsync();
         }
 
@@ -98,7 +100,8 @@ namespace QROrdering.Infrastructure.Membership
                     x.RestaurantId == restaurantId);
         }
 
-        public async Task<int> CountActiveAdminsAsync(Guid restaurantId)
+        public async Task<int> CountActiveAdminsAsync(
+        Guid restaurantId)
         {
             return await _context.RestaurantMembers
                 .AsNoTracking()
@@ -110,7 +113,8 @@ namespace QROrdering.Infrastructure.Membership
                         memberRole.RestaurantId == restaurantId &&
                         memberRole.Role.RestaurantId == restaurantId &&
                         memberRole.Role.IsActive &&
-                        memberRole.Role.Type == RoleType.Admin))
+                        memberRole.Role.RoleDefinition != null &&
+                        memberRole.Role.RoleDefinition.Code == "ADMIN"))
                 .CountAsync();
         }
 

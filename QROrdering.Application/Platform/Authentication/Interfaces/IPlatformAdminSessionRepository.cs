@@ -10,22 +10,30 @@ namespace QROrdering.Application.Platform.Authentication.Interfaces
     public interface IPlatformAdminSessionRepository
     {
         Task AddAsync(PlatformAdminSession session);
+
         Task<PlatformAdminSession?> GetSessionWithPlatformAdminAsync(
-        Guid sessionId);
-        Task<PlatformAdminSession?>GetByRefreshTokenHashWithPlatformAdminAsync(
-        string refreshTokenHash);
+            Guid sessionId);
 
-        Task<PlatformAdminSession?>GetBySessionIdAsync(Guid sessionId);
+        Task<PlatformAdminSession?> GetByRefreshTokenHashWithPlatformAdminAsync(
+            string refreshTokenHash);
 
-        Task<List<PlatformAdminSession>>GetActiveByPlatformAdminIdAsync(Guid platformAdminId);
+        Task<PlatformAdminSession?> GetBySessionIdAsync(
+            Guid sessionId);
 
-        Task<int> CountByPlatformAdminIdAsync(Guid platformAdminId);
+        Task<List<PlatformAdminSession>> GetActiveByPlatformAdminIdAsync(
+            Guid platformAdminId);
 
-        Task<List<PlatformAdminSession>>GetPagedByPlatformAdminIdAsync(
-                Guid platformAdminId,
-                int page,
-                int pageSize);
+        Task<int> CountActiveByPlatformAdminIdAsync(
+            Guid platformAdminId,
+            DateTime asOfUtc);
 
-        Task<PlatformAdminSession?> GetByIdAsync(Guid sessionId);
+        Task<List<PlatformAdminSession>> GetPagedActiveByPlatformAdminIdAsync(
+            Guid platformAdminId,
+            int page,
+            int pageSize,
+            DateTime asOfUtc);
+
+        Task<PlatformAdminSession?> GetByIdAsync(
+            Guid sessionId);
     }
 }

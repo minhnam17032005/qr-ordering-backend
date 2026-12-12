@@ -25,6 +25,7 @@ namespace QROrdering.Infrastructure.Membership
         {
             return await _context.MemberRoles
                 .Include(x => x.Role)
+                    .ThenInclude(role => role.RoleDefinition)
                 .Where(x =>
                     x.RestaurantId == restaurantId &&
                     x.RestaurantMemberId == memberId)
