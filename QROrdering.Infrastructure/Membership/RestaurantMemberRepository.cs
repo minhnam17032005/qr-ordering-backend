@@ -77,7 +77,6 @@ namespace QROrdering.Infrastructure.Membership
                 Guid memberId)
         {
             return await _context.RestaurantMembers
-                .AsNoTracking()
                 .Where(member =>
                     member.Id == memberId &&
                     member.RestaurantId == restaurantId)

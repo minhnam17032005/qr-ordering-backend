@@ -523,11 +523,20 @@ namespace QROrdering.Application.Membership
                     "Không thể gán vai trò đã bị vô hiệu hóa.");
             }
 
+            // Không cho phép gán Role Admin khi đăng ký thành viên.
+            if (roles.Any(role =>
+                role.RoleDefinition?.Code == AdminRoleDefinitionCode))
+            {
+                throw new ConflictException(
+                    "Không thể gán Role Admin khi đăng ký thành viên.");
+            }
+
             // 5. Tạo User + RestaurantMember + MemberRole trong cùng transaction.
             await _unitOfWork.BeginTransactionAsync();
 
             try
             {
+                // 1. Tạo User.
                 var user = new User
                 {
                     FullName = request.FullName,
@@ -538,9 +547,12 @@ namespace QROrdering.Application.Membership
                     IsActive = true
                 };
 
-                // Add User vào DbContext, UnitOfWork chịu trách nhiệm SaveChanges.
                 await _userRepository.AddAsync(user);
 
+                // Lưu User để database sinh Id.
+                await _unitOfWork.SaveChangesAsync();
+
+                // 2. Tạo RestaurantMember.
                 var member = new RestaurantMember
                 {
                     UserId = user.Id,
@@ -549,8 +561,11 @@ namespace QROrdering.Application.Membership
                 };
 
                 await _restaurantMemberRepository.AddAsync(member);
+
+                // Lưu Member để database sinh Id.
                 await _unitOfWork.SaveChangesAsync();
 
+                // 3. Gán Role cho thành viên.
                 foreach (var role in roles)
                 {
                     await _memberRoleRepository.AddAsync(new MemberRole
@@ -562,8 +577,11 @@ namespace QROrdering.Application.Membership
                 }
 
                 await _unitOfWork.SaveChangesAsync();
+
+                // 4. Commit transaction.
                 await _unitOfWork.CommitTransactionAsync();
 
+                // 5. Trả kết quả.
                 return new RegisterMemberResponse
                 {
                     UserId = user.Id,
@@ -684,9 +702,9 @@ namespace QROrdering.Application.Membership
                     await _restaurantMemberRepository.CountActiveAdminsAsync(
                         restaurantId);
 
-                if (activeAdminCount <= 1)
-                    throw new ConflictException(
-                        "Không thể loại bỏ Role Admin của Admin cuối cùng.");
+                if (requestedRoles.Count != request.RoleIds.Count)
+                    throw new BadRequestException(
+                        "Một hoặc nhiều Role không hợp lệ hoặc không thuộc nhà hàng này.");
             }
 
             // 6. Cập nhật trong một transaction.
@@ -763,17 +781,23 @@ namespace QROrdering.Application.Membership
                     "Không tìm thấy thành viên trong nhà hàng.");
             }
 
-            // Idempotent: đã active thì trả kết quả hiện tại,
-            // không cập nhật DB hoặc thay đổi Role.
+            // Không cho phép kích hoạt lại thành viên đã active.
             if (member.IsActive)
             {
-                return new ActivateMemberResponse
-                {
-                    MemberId = member.Id,
-                    UserId = member.UserId,
-                    RestaurantId = member.RestaurantId,
-                    IsActive = member.IsActive
-                };
+                throw new ConflictException(
+                    "Thành viên hiện đang hoạt động, không thể kích hoạt lại.");
+            }
+
+            // Không cho phép kích hoạt thành viên có Role Admin.
+            var isAdminMember = member.MemberRoles.Any(memberRole =>
+                memberRole.RestaurantId == restaurantId &&
+                memberRole.Role.RestaurantId == restaurantId &&
+                memberRole.Role.RoleDefinition?.Code == AdminRoleDefinitionCode);
+
+            if (isAdminMember)
+            {
+                throw new ConflictException(
+                    "Không thể kích hoạt thành viên có Role Admin.");
             }
 
             // Không tự động kích hoạt tài khoản User toàn cục.
@@ -836,16 +860,23 @@ namespace QROrdering.Application.Membership
                     "Không tìm thấy thành viên trong nhà hàng.");
             }
 
-            // Idempotent: không cập nhật lại membership đã inactive.
+            // Không cho phép vô hiệu hóa lại thành viên đã inactive.
             if (!member.IsActive)
             {
-                return new DeactivateMemberResponse
-                {
-                    MemberId = member.Id,
-                    UserId = member.UserId,
-                    RestaurantId = member.RestaurantId,
-                    IsActive = false
-                };
+                throw new ConflictException(
+                    "Thành viên hiện đã bị vô hiệu hóa, không thể thực hiện lại thao tác.");
+            }
+
+            // Không cho phép vô hiệu hóa thành viên có Role Admin.
+            var isAdminMember = member.MemberRoles.Any(memberRole =>
+                memberRole.RestaurantId == restaurantId &&
+                memberRole.Role.RestaurantId == restaurantId &&
+                memberRole.Role.RoleDefinition?.Code == AdminRoleDefinitionCode);
+
+            if (isAdminMember)
+            {
+                throw new ConflictException(
+                    "Không thể vô hiệu hóa thành viên có Role Admin.");
             }
 
             // Chỉ cần kiểm tra quy tắc Admin cuối cùng

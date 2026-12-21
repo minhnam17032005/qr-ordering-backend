@@ -62,11 +62,15 @@ namespace QROrdering.API.Controllers.Authentication
                 new CookieOptions
                 {
                     HttpOnly = true,
-                    Secure = true,
+                    Secure = Request.IsHttps,
                     SameSite = SameSiteMode.Strict,
                     Expires = DateTimeOffset.UtcNow.AddDays(
                         _jwtSettings.RefreshTokenExpirationDays)
                 });
+
+            Console.WriteLine($"IsHttps: {Request.IsHttps}");
+            Console.WriteLine($"Scheme: {Request.Scheme}");
+            Console.WriteLine($"Host: {Request.Host}");
 
             return this.ApiOk(
                 response,
@@ -100,7 +104,7 @@ namespace QROrdering.API.Controllers.Authentication
                 new CookieOptions
                 {
                     HttpOnly = true,
-                    Secure = true,
+                    Secure = Request.IsHttps,
                     SameSite = SameSiteMode.Strict,
                     Expires = DateTimeOffset.UtcNow.AddDays(
                         _jwtSettings.RefreshTokenExpirationDays)

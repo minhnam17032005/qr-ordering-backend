@@ -46,7 +46,7 @@ namespace QROrdering.API.Controllers.Platform
                 new CookieOptions
                 {
                     HttpOnly = true,
-                    Secure = true,
+                    Secure = Request.IsHttps,
                     SameSite = SameSiteMode.Strict,
                     Expires = DateTimeOffset.UtcNow.AddDays(
                         _jwtSettings.RefreshTokenExpirationDays)
@@ -84,7 +84,7 @@ namespace QROrdering.API.Controllers.Platform
                 new CookieOptions
                 {
                     HttpOnly = true,
-                    Secure = true,
+                    Secure = Request.IsHttps,
                     SameSite = SameSiteMode.Strict,
                     Expires = DateTimeOffset.UtcNow.AddDays(
                         _jwtSettings.RefreshTokenExpirationDays)
