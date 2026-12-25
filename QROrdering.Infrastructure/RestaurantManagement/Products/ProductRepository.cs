@@ -84,8 +84,9 @@ namespace QROrdering.Infrastructure.RestaurantManagement.Products
                     Price = x.Price,
                     ImageUrl = x.ImageUrl,
                     IsActive = x.IsActive,
-
-                    Category = new CategorySummaryResponse
+                    Category = x.Category == null
+                    ? null
+                    : new CategorySummaryResponse
                     {
                         Id = x.Category.Id,
                         Name = x.Category.Name
@@ -150,6 +151,23 @@ namespace QROrdering.Infrastructure.RestaurantManagement.Products
         public async Task AddAsync(Product product)
         {
             await _context.Products.AddAsync(product);
+        }
+
+        public async Task SetCategoryToNullAsync(
+            Guid restaurantId,
+            Guid categoryId)
+        {
+            var products = await _context.Products
+                .Where(x =>
+                    x.RestaurantId == restaurantId &&
+                    x.CategoryId == categoryId)
+                .ToListAsync();
+
+            foreach (var product in products)
+            {
+                product.CategoryId = null;
+                product.UpdatedAt = DateTime.UtcNow;
+            }
         }
     }
 }

@@ -7,7 +7,7 @@ namespace QROrdering.Domain.Entities.RestaurantManagement
     {
         public Guid RestaurantId { get; set; }
 
-        public Guid CategoryId { get; set; }
+        public Guid? CategoryId { get; set; }
 
         public string Name { get; set; } = null!;
 
@@ -17,13 +17,11 @@ namespace QROrdering.Domain.Entities.RestaurantManagement
 
         public string? ImageUrl { get; set; }
 
-        public bool IsActive { get; set; } 
-
-        // Navigation Properties
+        public bool IsActive { get; set; }
 
         public Restaurant Restaurant { get; set; } = null!;
 
-        public Category Category { get; set; } = null!;
+        public Category? Category { get; set; }
 
         public ICollection<OrderItem> OrderItems { get; set; }
             = new List<OrderItem>();

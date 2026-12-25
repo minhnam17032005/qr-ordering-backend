@@ -21,12 +21,7 @@ namespace QROrdering.Application.RestaurantManagement.Categories.Interfaces
             Guid restaurantId,
             Guid categoryId,
             CategoryUpdateRequest request);
-
-        Task<CategoryStatusResponse> ActivateCategoryAsync(
-            Guid restaurantId,
-            Guid categoryId);
-
-        Task<CategoryStatusResponse> DeactivateCategoryAsync(
+        Task DeleteCategoryAsync(
             Guid restaurantId,
             Guid categoryId);
     }

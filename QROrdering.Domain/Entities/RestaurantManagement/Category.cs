@@ -12,10 +12,7 @@ namespace QROrdering.Domain.Entities.RestaurantManagement
 
         public string? ImageUrl { get; set; }
 
-        public bool IsActive { get; set; } 
-
         // Navigation Properties
-
         public Restaurant Restaurant { get; set; } = null!;
 
         public ICollection<Product> Products { get; set; }

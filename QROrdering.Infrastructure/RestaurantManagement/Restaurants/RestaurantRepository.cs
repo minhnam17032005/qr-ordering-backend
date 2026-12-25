@@ -116,10 +116,12 @@ namespace QROrdering.Infrastructure.RestaurantManagement.Restaurants
             Guid restaurantId)
         {
             return await _context.RestaurantMembers
+                .AsNoTracking()
                 .AnyAsync(rm =>
                     rm.UserId == userId &&
                     rm.RestaurantId == restaurantId &&
-                    rm.IsActive);
+                    rm.IsActive &&
+                    rm.User.IsActive);
         }
     }
 }

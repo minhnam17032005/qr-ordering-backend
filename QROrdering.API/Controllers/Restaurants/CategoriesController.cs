@@ -104,47 +104,24 @@ namespace QROrdering.API.Controllers.Restaurants
                 response,
                 "Cập nhật danh mục thành công.");
         }
-
+        
         // ============================================================
-        // ACTIVATE CATEGORY
+        // DELETE CATEGORY
         // ============================================================
-
-        [HttpPatch("{categoryId:guid}/activate")]
-        [ProducesResponseType(typeof(ApiResponse<CategoryStatusResponse>), StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
-        public async Task<ActionResult<ApiResponse<CategoryStatusResponse>>> ActivateCategory(
+        [HttpDelete("{categoryId:guid}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> DeleteCategory(
             Guid restaurantId,
             Guid categoryId)
         {
-            var response = await _categoryService.ActivateCategoryAsync(
+            await _categoryService.DeleteCategoryAsync(
                 restaurantId,
                 categoryId);
 
-            return this.ApiOk(
-                response,
-                "Kích hoạt danh mục thành công.");
-        }
-
-        // ============================================================
-        // DEACTIVATE CATEGORY
-        // ============================================================
-
-        [HttpPatch("{categoryId:guid}/deactivate")]
-        [ProducesResponseType(typeof(ApiResponse<CategoryStatusResponse>), StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
-        public async Task<ActionResult<ApiResponse<CategoryStatusResponse>>> DeactivateCategory(
-            Guid restaurantId,
-            Guid categoryId)
-        {
-            var response = await _categoryService.DeactivateCategoryAsync(
-                restaurantId,
-                categoryId);
-
-            return this.ApiOk(
-                response,
-                "Ngừng hoạt động danh mục thành công.");
+            return this.ApiNoContent();
         }
     }
 }

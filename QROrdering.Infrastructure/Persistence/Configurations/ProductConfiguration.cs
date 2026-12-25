@@ -90,6 +90,7 @@ namespace QROrdering.Infrastructure.Persistence.Configurations
             // Cross-Tenant Protection:
             // Product.RestaurantId + Product.CategoryId
             // phải cùng Restaurant với Category.
+            // CategoryId nullable: Product có thể không thuộc Category.
             builder.HasOne(x => x.Category)
                 .WithMany(x => x.Products)
                 .HasForeignKey(x => new
@@ -102,6 +103,7 @@ namespace QROrdering.Infrastructure.Persistence.Configurations
                     x.RestaurantId,
                     x.Id
                 })
+                .IsRequired(false)
                 .OnDelete(DeleteBehavior.NoAction);
 
         }

@@ -74,32 +74,30 @@ namespace QROrdering.Infrastructure.RestaurantManagement.Categories
             }
 
             // Active categories are always displayed first.
-            IOrderedQueryable<Category> orderedQuery =
-                query.OrderByDescending(category => category.IsActive);
+            IOrderedQueryable<Category> orderedQuery;
 
             switch (request.SortBy?.Trim().ToLowerInvariant())
             {
                 case "name":
                     orderedQuery = request.SortDescending
-                        ? orderedQuery.ThenByDescending(category => category.Name)
-                        : orderedQuery.ThenBy(category => category.Name);
+                        ? query.OrderByDescending(category => category.Name)
+                        : query.OrderBy(category => category.Name);
                     break;
 
                 case "createdat":
                     orderedQuery = request.SortDescending
-                        ? orderedQuery.ThenByDescending(category => category.CreatedAt)
-                        : orderedQuery.ThenBy(category => category.CreatedAt);
+                        ? query.OrderByDescending(category => category.CreatedAt)
+                        : query.OrderBy(category => category.CreatedAt);
                     break;
 
                 case "updatedat":
                     orderedQuery = request.SortDescending
-                        ? orderedQuery.ThenByDescending(category => category.UpdatedAt)
-                        : orderedQuery.ThenBy(category => category.UpdatedAt);
+                        ? query.OrderByDescending(category => category.UpdatedAt)
+                        : query.OrderBy(category => category.UpdatedAt);
                     break;
 
                 default:
-                    orderedQuery = orderedQuery
-                        .ThenBy(category => category.Name);
+                    orderedQuery = query.OrderBy(category => category.Name);
                     break;
             }
 
@@ -113,7 +111,6 @@ namespace QROrdering.Infrastructure.RestaurantManagement.Categories
                     Name = category.Name,
                     Description = category.Description,
                     ImageUrl = category.ImageUrl,
-                    IsActive = category.IsActive,
                     ProductCount = category.Products.Count()
                 })
                 .ToListAsync();
@@ -139,7 +136,6 @@ namespace QROrdering.Infrastructure.RestaurantManagement.Categories
                     Name = category.Name,
                     Description = category.Description,
                     ImageUrl = category.ImageUrl,
-                    IsActive = category.IsActive,
                     CreatedAt = category.CreatedAt,
                     UpdatedAt = category.UpdatedAt
                 })
@@ -179,6 +175,11 @@ namespace QROrdering.Infrastructure.RestaurantManagement.Categories
         public async Task AddAsync(Category category)
         {
             await _context.Categories.AddAsync(category);
+        }
+
+        public void Delete(Category category)
+        {
+            _context.Categories.Remove(category);
         }
     }
 }

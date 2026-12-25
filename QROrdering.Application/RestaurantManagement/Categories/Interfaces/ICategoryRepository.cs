@@ -30,5 +30,7 @@ namespace QROrdering.Application.RestaurantManagement.Categories.Interfaces
             Guid categoryId);
 
         Task AddAsync(Category category);
+
+        void Delete(Category category);
     }
 }

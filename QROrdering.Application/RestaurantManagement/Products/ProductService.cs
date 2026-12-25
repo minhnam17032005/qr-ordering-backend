@@ -4,6 +4,7 @@ using QROrdering.Application.Exceptions;
 using QROrdering.Application.RestaurantManagement.Products.DTOs.Requests;
 using QROrdering.Application.RestaurantManagement.Products.DTOs.Responses;
 using QROrdering.Application.RestaurantManagement.Products.Interfaces;
+using QROrdering.Application.RestaurantManagement.Restaurants.Interfaces;
 using QROrdering.Domain.Entities.RestaurantManagement;
 
 namespace QROrdering.Application.RestaurantManagement.Products
@@ -11,12 +12,33 @@ namespace QROrdering.Application.RestaurantManagement.Products
     public class ProductService : IProductService
     {
         private readonly IProductRepository _productRepository;
+        private readonly IRestaurantRepository _restaurantRepository;
+        private readonly ICurrentUserService _currentUser;
         private readonly IUnitOfWork _unitOfWork;
-        public ProductService(IProductRepository productRepository,
+        public ProductService(
+            IProductRepository productRepository,
+            IRestaurantRepository restaurantRepository,
+            ICurrentUserService currentUser,
             IUnitOfWork unitOfWork)
         {
             _productRepository = productRepository;
+            _restaurantRepository = restaurantRepository;
+            _currentUser = currentUser;
             _unitOfWork = unitOfWork;
+        }
+
+        private async Task EnsureActiveMemberAsync(Guid restaurantId)
+        {
+            var isMember = await _restaurantRepository
+                .IsActiveMemberAsync(
+                    _currentUser.UserId,
+                    restaurantId);
+
+            if (!isMember)
+            {
+                throw new ForbiddenException(
+                    "Bạn không phải thành viên đang hoạt động của nhà hàng này.");
+            }
         }
 
         public async Task<PagedResponse<ProductListResponse>> GetProductsAsync(
@@ -38,6 +60,8 @@ namespace QROrdering.Application.RestaurantManagement.Products
             {
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
             }
+
+            await EnsureActiveMemberAsync(restaurantId);
 
             // Validate Category when provided
             if (categoryId.HasValue)
@@ -105,6 +129,8 @@ namespace QROrdering.Application.RestaurantManagement.Products
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
             }
 
+            await EnsureActiveMemberAsync(restaurantId);
+
             var product = await _productRepository.GetByIdInRestaurantAsync(
                 restaurantId,
                 productId);
@@ -138,6 +164,8 @@ namespace QROrdering.Application.RestaurantManagement.Products
             {
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
             }
+
+            await EnsureActiveMemberAsync(restaurantId);
 
             var categoryExists =
                 await _productRepository.CategoryExistsInRestaurantAsync(
@@ -212,6 +240,8 @@ namespace QROrdering.Application.RestaurantManagement.Products
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
             }
 
+            await EnsureActiveMemberAsync(restaurantId);
+
             var product = await _productRepository.GetEntityByIdInRestaurantAsync(
                 restaurantId,
                 productId);
@@ -267,8 +297,8 @@ namespace QROrdering.Application.RestaurantManagement.Products
         }
 
         public async Task<ProductStatusResponse> ActivateProductAsync(
-    Guid restaurantId,
-    Guid productId)
+            Guid restaurantId,
+            Guid productId)
         {
             if (restaurantId == Guid.Empty || productId == Guid.Empty)
                 throw new BadRequestException("Thông tin không hợp lệ.");
@@ -278,6 +308,8 @@ namespace QROrdering.Application.RestaurantManagement.Products
 
             if (!restaurantExists)
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
+
+            await EnsureActiveMemberAsync(restaurantId);
 
             var product = await _productRepository.GetEntityByIdInRestaurantAsync(
                 restaurantId,
@@ -313,6 +345,8 @@ namespace QROrdering.Application.RestaurantManagement.Products
 
             if (!restaurantExists)
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
+
+            await EnsureActiveMemberAsync(restaurantId);
 
             var product = await _productRepository.GetEntityByIdInRestaurantAsync(
                 restaurantId,

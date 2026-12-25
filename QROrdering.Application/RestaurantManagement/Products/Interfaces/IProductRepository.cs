@@ -35,5 +35,9 @@ namespace QROrdering.Application.RestaurantManagement.Products.Interfaces
             Guid productId);
 
         Task AddAsync(Product product);
+
+        Task SetCategoryToNullAsync(
+            Guid restaurantId,
+            Guid categoryId);
     }
 }

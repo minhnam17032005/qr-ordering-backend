@@ -2,9 +2,12 @@
 using QROrdering.Application.Common.Interfaces;
 using QROrdering.Application.Common.Pagination;
 using QROrdering.Application.Exceptions;
+using QROrdering.Application.Membership.Interfaces;
 using QROrdering.Application.RestaurantManagement.Categories.DTOs.Requests;
 using QROrdering.Application.RestaurantManagement.Categories.DTOs.Responses;
 using QROrdering.Application.RestaurantManagement.Categories.Interfaces;
+using QROrdering.Application.RestaurantManagement.Products.Interfaces;
+using QROrdering.Application.RestaurantManagement.Restaurants.Interfaces;
 using QROrdering.Domain.Entities.RestaurantManagement;
 
 namespace QROrdering.Application.RestaurantManagement.Categories
@@ -15,13 +18,35 @@ namespace QROrdering.Application.RestaurantManagement.Categories
 
         private readonly ICategoryRepository _categoryRepository;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IRestaurantRepository _restaurantRepository;
+        private readonly ICurrentUserService _currentUser;
+        private readonly IProductRepository _productRepository;
 
         public CategoryService(
             ICategoryRepository categoryRepository,
-            IUnitOfWork unitOfWork)
+            IProductRepository productRepository,
+            IRestaurantRepository restaurantRepository,
+            IUnitOfWork unitOfWork,
+            ICurrentUserService currentUser)
         {
             _categoryRepository = categoryRepository;
+            _productRepository = productRepository;
+            _restaurantRepository = restaurantRepository;
             _unitOfWork = unitOfWork;
+            _currentUser = currentUser;
+        }
+        private async Task EnsureActiveMemberAsync(Guid restaurantId)
+        {
+            var isMember = await _restaurantRepository
+                .IsActiveMemberAsync(
+                    _currentUser.UserId,
+                    restaurantId);
+
+            if (!isMember)
+            {
+                throw new ForbiddenException(
+                    "Bạn không phải thành viên đang hoạt động của nhà hàng này.");
+            }
         }
 
         // ============================================================
@@ -40,6 +65,8 @@ namespace QROrdering.Application.RestaurantManagement.Categories
 
             if (!restaurantExists)
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
+
+            await EnsureActiveMemberAsync(restaurantId);
 
             request.Search = NormalizeOptionalText(request.Search);
 
@@ -85,6 +112,8 @@ namespace QROrdering.Application.RestaurantManagement.Categories
             if (!restaurantExists)
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
 
+            await EnsureActiveMemberAsync(restaurantId);
+
             var category =
                 await _categoryRepository.GetByIdInRestaurantAsync(
                     restaurantId,
@@ -117,6 +146,8 @@ namespace QROrdering.Application.RestaurantManagement.Categories
             if (!restaurantExists)
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
 
+            await EnsureActiveMemberAsync(restaurantId);
+
             var name = NormalizeRequiredText(request.Name);
             var description = NormalizeOptionalText(request.Description);
             var imageUrl = NormalizeOptionalText(request.ImageUrl);
@@ -136,8 +167,7 @@ namespace QROrdering.Application.RestaurantManagement.Categories
                 RestaurantId = restaurantId,
                 Name = name,
                 Description = description,
-                ImageUrl = imageUrl,
-                IsActive = true
+                ImageUrl = imageUrl
             };
 
             await _categoryRepository.AddAsync(category);
@@ -175,6 +205,8 @@ namespace QROrdering.Application.RestaurantManagement.Categories
 
             if (!restaurantExists)
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
+
+            await EnsureActiveMemberAsync(restaurantId);
 
             var category =
                 await _categoryRepository.GetEntityByIdInRestaurantAsync(
@@ -221,83 +253,51 @@ namespace QROrdering.Application.RestaurantManagement.Categories
         }
 
         // ============================================================
-        // ACTIVATE CATEGORY
+        // DELETE CATEGORY
         // ============================================================
 
-        public async Task<CategoryStatusResponse> ActivateCategoryAsync(
+        public async Task DeleteCategoryAsync(
             Guid restaurantId,
             Guid categoryId)
         {
+            // 1. Validate IDs
             ValidateIds(restaurantId, categoryId);
 
+            // 2. Check restaurant exists
             var restaurantExists =
                 await _categoryRepository.RestaurantExistsAsync(restaurantId);
 
             if (!restaurantExists)
-                throw new NotFoundException("Không tìm thấy nhà hàng.");
+            {
+                throw new NotFoundException(
+                    "Không tìm thấy nhà hàng.");
+            }
 
+            // 3. Check active membership
+            await EnsureActiveMemberAsync(restaurantId);
+
+            // 4. Get category entity
             var category =
                 await _categoryRepository.GetEntityByIdInRestaurantAsync(
                     restaurantId,
                     categoryId);
 
-            if (category is null)
-                throw new NotFoundException(
-                    "Không tìm thấy danh mục trong nhà hàng này.");
-
-            if (category.IsActive)
-                throw new BadRequestException("Danh mục đang hoạt động.");
-
-            category.IsActive = true;
-            category.UpdatedAt = DateTime.UtcNow;
-
-            await _unitOfWork.SaveChangesAsync();
-
-            return new CategoryStatusResponse
+            if (category == null)
             {
-                Id = category.Id,
-                IsActive = category.IsActive
-            };
-        }
-
-        // ============================================================
-        // DEACTIVATE CATEGORY
-        // ============================================================
-
-        public async Task<CategoryStatusResponse> DeactivateCategoryAsync(
-            Guid restaurantId,
-            Guid categoryId)
-        {
-            ValidateIds(restaurantId, categoryId);
-
-            var restaurantExists =
-                await _categoryRepository.RestaurantExistsAsync(restaurantId);
-
-            if (!restaurantExists)
-                throw new NotFoundException("Không tìm thấy nhà hàng.");
-
-            var category =
-                await _categoryRepository.GetEntityByIdInRestaurantAsync(
-                    restaurantId,
-                    categoryId);
-
-            if (category is null)
                 throw new NotFoundException(
-                    "Không tìm thấy danh mục trong nhà hàng này.");
+                    "Không tìm thấy danh mục.");
+            }
 
-            if (!category.IsActive)
-                throw new BadRequestException("Danh mục đã ngừng hoạt động.");
+            // 5. Unassign all products from this category
+            await _productRepository.SetCategoryToNullAsync(
+                restaurantId,
+                categoryId);
 
-            category.IsActive = false;
-            category.UpdatedAt = DateTime.UtcNow;
+            // 6. Delete category
+            _categoryRepository.Delete(category);
 
+            // 7. Save all changes
             await _unitOfWork.SaveChangesAsync();
-
-            return new CategoryStatusResponse
-            {
-                Id = category.Id,
-                IsActive = category.IsActive
-            };
         }
 
         // ============================================================

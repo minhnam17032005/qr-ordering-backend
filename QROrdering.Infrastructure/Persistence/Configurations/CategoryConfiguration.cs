@@ -37,10 +37,6 @@ namespace QROrdering.Infrastructure.Persistence.Configurations
             builder.Property(x => x.ImageUrl)
                 .HasMaxLength(500);
 
-            builder.Property(x => x.IsActive)
-                .IsRequired()
-                .HasDefaultValue(true);
-
             // ============================================================
             // ALTERNATE KEY
             // ============================================================
