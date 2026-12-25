@@ -20,7 +20,7 @@ namespace QROrdering.Infrastructure.RestaurantManagement.Restaurants
         // ============================================================
 
         public async Task<RestaurantResponse?> GetByIdAsync(
-            Guid restaurantId)
+    Guid restaurantId)
         {
             return await _context.Restaurants
                 .AsNoTracking()
@@ -38,15 +38,11 @@ namespace QROrdering.Infrastructure.RestaurantManagement.Restaurants
 
                     NotificationManager = x.NotificationManager == null
                         ? null
-                        : new NotificationManagerCandidateResponse
+                        : new NotificationManagerResponse
                         {
                             UserId = x.NotificationManager.Id,
                             FullName = x.NotificationManager.FullName,
-                            Username = x.NotificationManager.Username,
-                            Email = x.NotificationManager.Email,
-                            PhoneNumber = x.NotificationManager.PhoneNumber,
-                            AvatarUrl = x.NotificationManager.AvatarUrl,
-                            IsAssigned = true
+                            Email = x.NotificationManager.Email
                         }
                 })
                 .FirstOrDefaultAsync();
@@ -113,6 +109,17 @@ namespace QROrdering.Infrastructure.RestaurantManagement.Restaurants
                     x.UserId == userId &&
                     x.IsActive &&
                     x.User.IsActive);
+        }
+
+        public async Task<bool> IsActiveMemberAsync(
+            Guid userId,
+            Guid restaurantId)
+        {
+            return await _context.RestaurantMembers
+                .AnyAsync(rm =>
+                    rm.UserId == userId &&
+                    rm.RestaurantId == restaurantId &&
+                    rm.IsActive);
         }
     }
 }

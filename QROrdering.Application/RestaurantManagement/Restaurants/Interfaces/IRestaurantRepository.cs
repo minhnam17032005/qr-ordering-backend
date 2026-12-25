@@ -15,5 +15,9 @@ namespace QROrdering.Application.RestaurantManagement.Restaurants.Interfaces
         Task<bool> IsEligibleNotificationManagerAsync(
             Guid restaurantId,
             Guid userId);
+
+        Task<bool> IsActiveMemberAsync(
+            Guid userId,
+            Guid restaurantId);
     }
 }

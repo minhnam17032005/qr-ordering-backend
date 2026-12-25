@@ -18,6 +18,6 @@
 
         public bool IsActive { get; set; }
 
-        public NotificationManagerCandidateResponse? NotificationManager { get; set; }
+        public NotificationManagerResponse? NotificationManager { get; set; }
     }
 }

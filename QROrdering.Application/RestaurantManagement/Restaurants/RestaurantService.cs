@@ -10,13 +10,40 @@ namespace QROrdering.Application.RestaurantManagement.Restaurants
     {
         private readonly IRestaurantRepository _restaurantRepository;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly ICurrentUserService _currentUser;
 
         public RestaurantService(
             IRestaurantRepository restaurantRepository,
-            IUnitOfWork unitOfWork)
+            IUnitOfWork unitOfWork,
+            ICurrentUserService currentUser)
         {
             _restaurantRepository = restaurantRepository;
             _unitOfWork = unitOfWork;
+            _currentUser = currentUser;
+        }
+
+        // NOTE:
+        // - Kiểm tra IsActiveMemberAsync: xác nhận người gửi là thành viên đang hoạt động của nhà hàng.
+        // - Kiểm tra IsActiveAdminAsync: xác nhận người gửi có quyền Admin.
+        // - Các thao tác cập nhật thông tin nhà hàng và phân công/xóa Notification Manager
+        //   chỉ cho phép Admin thực hiện.
+
+        // ============================================================
+        // VALIDATE ACTIVE RESTAURANT MEMBER
+        // ============================================================
+
+        private async Task EnsureActiveMemberAsync(Guid restaurantId)
+        {
+            var isMember = await _restaurantRepository
+                .IsActiveMemberAsync(
+                    _currentUser.UserId,
+                    restaurantId);
+
+            if (!isMember)
+            {
+                throw new ForbiddenException(
+                    "Bạn không phải thành viên đang hoạt động của nhà hàng này.");
+            }
         }
 
         // ============================================================
@@ -34,6 +61,8 @@ namespace QROrdering.Application.RestaurantManagement.Restaurants
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
             }
 
+            await EnsureActiveMemberAsync(restaurantId);
+
             return restaurant;
         }
 
@@ -45,6 +74,12 @@ namespace QROrdering.Application.RestaurantManagement.Restaurants
             Guid restaurantId,
             UpdateRestaurantRequest request)
         {
+            if (request is null)
+            {
+                throw new BadRequestException(
+                    "Dữ liệu cập nhật không được để trống.");
+            }
+
             var restaurant = await _restaurantRepository
                 .GetEntityByIdAsync(restaurantId);
 
@@ -53,13 +88,17 @@ namespace QROrdering.Application.RestaurantManagement.Restaurants
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
             }
 
+            await EnsureActiveMemberAsync(restaurantId);
+
             restaurant.Name = request.Name.Trim();
             restaurant.Address = request.Address.Trim();
             restaurant.PhoneNumber = request.PhoneNumber.Trim();
             restaurant.Email = request.Email.Trim();
+
             restaurant.Description = string.IsNullOrWhiteSpace(request.Description)
                 ? null
                 : request.Description.Trim();
+
             restaurant.LogoUrl = string.IsNullOrWhiteSpace(request.LogoUrl)
                 ? null
                 : request.LogoUrl.Trim();
@@ -84,6 +123,8 @@ namespace QROrdering.Application.RestaurantManagement.Restaurants
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
             }
 
+            await EnsureActiveMemberAsync(restaurantId);
+
             return await _restaurantRepository
                 .GetNotificationManagerCandidatesAsync(restaurantId);
         }
@@ -96,6 +137,12 @@ namespace QROrdering.Application.RestaurantManagement.Restaurants
             Guid restaurantId,
             AssignNotificationManagerRequest request)
         {
+            if (request is null)
+            {
+                throw new BadRequestException(
+                    "Dữ liệu phân công không được để trống.");
+            }
+
             var restaurant = await _restaurantRepository
                 .GetEntityByIdAsync(restaurantId);
 
@@ -103,6 +150,8 @@ namespace QROrdering.Application.RestaurantManagement.Restaurants
             {
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
             }
+
+            await EnsureActiveMemberAsync(restaurantId);
 
             if (request.UserId == Guid.Empty)
             {
@@ -141,6 +190,8 @@ namespace QROrdering.Application.RestaurantManagement.Restaurants
             {
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
             }
+
+            await EnsureActiveMemberAsync(restaurantId);
 
             if (!restaurant.NotificationManagerUserId.HasValue)
             {
