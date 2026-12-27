@@ -14,7 +14,7 @@ namespace QROrdering.Application.Ordering.CustomerSessions.DTOs.Responses
 
         public string SessionToken { get; set; } = null!;
 
-        public CustomerSessionStatus Status { get; set; }//note
+        public string Status { get; set; } = null!;
 
         public DateTime StartedAt { get; set; }
     }

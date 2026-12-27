@@ -37,5 +37,9 @@ namespace QROrdering.Application.Ordering.CustomerSessions.Interfaces
         Task<CustomerSession?> GetByIdForUpdateAsync(
             Guid restaurantId,
             Guid sessionId);
+
+        Task<RestaurantTable?> GetTableForScanUpdateAsync(
+            Guid restaurantId,
+            Guid tableId);
     }
 }

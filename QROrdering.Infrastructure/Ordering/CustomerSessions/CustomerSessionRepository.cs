@@ -76,7 +76,7 @@ namespace QROrdering.Infrastructure.Ordering.CustomerSessions
                     Id = s.Id,
                     TableId = s.TableId,
                     TableNumber = s.RestaurantTable.TableNumber,
-                    Status = s.Status,
+                    Status = s.Status.ToString(),
                     StartedAt = s.StartedAt,
                     EndedAt = s.EndedAt
                 })
@@ -98,7 +98,7 @@ namespace QROrdering.Infrastructure.Ordering.CustomerSessions
                     RestaurantId = s.RestaurantId,
                     TableId = s.TableId,
                     TableNumber = s.RestaurantTable.TableNumber,
-                    Status = s.Status,
+                    Status = s.Status.ToString(),
                     StartedAt = s.StartedAt,
                     EndedAt = s.EndedAt,
                     CreatedAt = s.CreatedAt,
@@ -121,7 +121,7 @@ namespace QROrdering.Infrastructure.Ordering.CustomerSessions
                     RestaurantId = s.RestaurantId,
                     TableId = s.TableId,
                     TableNumber = s.RestaurantTable.TableNumber,
-                    Status = s.Status,
+                    Status = s.Status.ToString(),
                     StartedAt = s.StartedAt,
                     EndedAt = s.EndedAt,
                     CreatedAt = s.CreatedAt,
@@ -146,6 +146,20 @@ namespace QROrdering.Infrastructure.Ordering.CustomerSessions
             FROM [CustomerSessions] WITH (UPDLOCK, HOLDLOCK)
             WHERE [RestaurantId] = {restaurantId}
               AND [Id] = {sessionId}")
+                .AsTracking()
+                .FirstOrDefaultAsync();
+        }
+
+        public async Task<RestaurantTable?> GetTableForScanUpdateAsync(
+            Guid restaurantId,
+            Guid tableId)
+        {
+            return await _context.RestaurantTables
+                .FromSqlInterpolated($@"
+            SELECT *
+            FROM [RestaurantTables] WITH (UPDLOCK, HOLDLOCK)
+            WHERE [RestaurantId] = {restaurantId}
+              AND [Id] = {tableId}")
                 .AsTracking()
                 .FirstOrDefaultAsync();
         }

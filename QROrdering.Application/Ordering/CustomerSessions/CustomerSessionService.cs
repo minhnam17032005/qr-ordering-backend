@@ -5,6 +5,7 @@ using QROrdering.Application.Exceptions;
 using QROrdering.Application.Ordering.CustomerSessions.DTOs.Requests;
 using QROrdering.Application.Ordering.CustomerSessions.DTOs.Responses;
 using QROrdering.Application.Ordering.CustomerSessions.Interfaces;
+using QROrdering.Application.RestaurantManagement.Restaurants.Interfaces;
 using QROrdering.Domain.Entities.Ordering;
 using QROrdering.Domain.Enums;
 
@@ -15,20 +16,46 @@ namespace QROrdering.Application.Ordering.CustomerSessions
         private readonly ICustomerSessionRepository _sessionRepository;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IHashService _hashService;
+        private readonly IRestaurantRepository _restaurantRepository;
+        private readonly ICurrentUserService _currentUser;
 
         public CustomerSessionService(
             ICustomerSessionRepository sessionRepository,
             IUnitOfWork unitOfWork,
-            IHashService hashService)
+            IHashService hashService,
+            IRestaurantRepository restaurantRepository,
+            ICurrentUserService currentUser)
         {
             _sessionRepository = sessionRepository;
             _unitOfWork = unitOfWork;
             _hashService = hashService;
+            _restaurantRepository = restaurantRepository;
+            _currentUser = currentUser;
         }
 
-        public async Task<CustomerSessionCreatedResponse> ScanTableAsync(
-            ScanTableRequest request)
+        private async Task EnsureActiveMemberAsync(Guid restaurantId)
         {
+            var isMember = await _restaurantRepository
+                .IsActiveMemberAsync(
+                    _currentUser.UserId,
+                    restaurantId);
+
+            if (!isMember)
+            {
+                throw new ForbiddenException(
+                    "Bạn không phải thành viên đang hoạt động của nhà hàng này.");
+            }
+        }
+
+        public async Task<CustomerSessionCreatedResponse> ScanTableAsync(ScanTableRequest request)
+        {
+            if (request.RestaurantId == Guid.Empty ||
+                request.TableId == Guid.Empty)
+            {
+                throw new BadRequestException(
+                    "Thông tin nhà hàng hoặc bàn không hợp lệ.");
+            }
+
             if (!await _sessionRepository.RestaurantExistsAsync(
                     request.RestaurantId))
             {
@@ -38,55 +65,60 @@ namespace QROrdering.Application.Ordering.CustomerSessions
             if (!await _sessionRepository.RestaurantIsActiveAsync(
                     request.RestaurantId))
             {
-                throw new BadRequestException("Nhà hàng hiện không hoạt động.");
+                throw new BadRequestException(
+                    "Nhà hàng hiện không hoạt động.");
             }
-
-            var table = await _sessionRepository.GetTableForScanAsync(
-                request.RestaurantId,
-                request.TableId);
-
-            if (table == null)
-            {
-                throw new NotFoundException("Bàn không tồn tại.");
-            }
-
-            if (!table.IsActive)
-            {
-                throw new BadRequestException("Bàn hiện không hoạt động.");
-            }
-
-            if (table.Status != TableStatus.Available)
-            {
-                throw new ConflictException("Bàn hiện không ở trạng thái sẵn sàng.");
-            }
-
-            if (await _sessionRepository.HasActiveSessionAsync(
-                    request.RestaurantId,
-                    request.TableId))
-            {
-                throw new ConflictException("Bàn đã có phiên khách hàng đang hoạt động.");
-            }
-
-            var sessionToken = Convert.ToHexString(
-                RandomNumberGenerator.GetBytes(32));
-
-            var now = DateTime.UtcNow;
-
-            var session = new CustomerSession
-            {
-                RestaurantId = request.RestaurantId,
-                TableId = request.TableId,
-                SessionTokenHash = _hashService.Hash(sessionToken),
-                Status = CustomerSessionStatus.Active,
-                StartedAt = now
-            };
-
-            table.Status = TableStatus.Occupied;
 
             await _unitOfWork.BeginTransactionAsync();
 
             try
             {
+                // Lấy bàn có khóa để tránh hai request scan đồng thời.
+                var table = await _sessionRepository.GetTableForScanUpdateAsync(
+                    request.RestaurantId,
+                    request.TableId);
+
+                if (table == null)
+                {
+                    throw new NotFoundException("Bàn không tồn tại.");
+                }
+
+                if (!table.IsActive)
+                {
+                    throw new BadRequestException(
+                        "Bàn hiện không hoạt động.");
+                }
+
+                if (table.Status != TableStatus.Available)
+                {
+                    throw new ConflictException(
+                        "Bàn hiện không ở trạng thái sẵn sàng.");
+                }
+
+                if (await _sessionRepository.HasActiveSessionAsync(
+                        request.RestaurantId,
+                        request.TableId))
+                {
+                    throw new ConflictException(
+                        "Bàn đã có phiên khách hàng đang hoạt động.");
+                }
+
+                var sessionToken = Convert.ToHexString(
+                    RandomNumberGenerator.GetBytes(32));
+
+                var now = DateTime.UtcNow;
+
+                var session = new CustomerSession
+                {
+                    RestaurantId = request.RestaurantId,
+                    TableId = request.TableId,
+                    SessionTokenHash = _hashService.Hash(sessionToken),
+                    Status = CustomerSessionStatus.Active,
+                    StartedAt = now
+                };
+
+                table.Status = TableStatus.Occupied;
+
                 await _sessionRepository.AddAsync(session);
 
                 await _unitOfWork.SaveChangesAsync();
@@ -100,7 +132,7 @@ namespace QROrdering.Application.Ordering.CustomerSessions
                     TableId = session.TableId,
                     TableNumber = table.TableNumber,
                     SessionToken = sessionToken,
-                    Status = session.Status,
+                    Status = session.Status.ToString(),
                     StartedAt = session.StartedAt
                 };
             }
@@ -142,6 +174,8 @@ namespace QROrdering.Application.Ordering.CustomerSessions
                 throw new NotFoundException("Nhà hàng không tồn tại.");
             }
 
+            await EnsureActiveMemberAsync(restaurantId);
+
             var totalCount = await _sessionRepository.CountByRestaurantAsync(
                 restaurantId);
 
@@ -171,6 +205,8 @@ namespace QROrdering.Application.Ordering.CustomerSessions
             {
                 throw new NotFoundException("Nhà hàng không tồn tại.");
             }
+
+            await EnsureActiveMemberAsync(restaurantId);
 
             var session = await _sessionRepository.GetByIdInRestaurantAsync(
                 restaurantId,
