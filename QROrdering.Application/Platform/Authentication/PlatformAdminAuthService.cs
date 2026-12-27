@@ -511,7 +511,7 @@ namespace QROrdering.Application.Platform.Authentication
 
             await _otpService.ValidateChangePasswordVerificationAsync(
                 account,
-                request.VerificationToken);
+                request.VerificationToken);//note:nếu thành công cần xóa luôn cái này 
 
             var sessions =
                 await _platformAdminSessionRepository
@@ -618,7 +618,7 @@ namespace QROrdering.Application.Platform.Authentication
 
             var email =
                 await _otpService.ValidateForgotPasswordVerificationAsync(
-                    request.VerificationToken,
+                    request.VerificationToken,//note:nếu thành công cần xóa luôn cái này 
                     OtpAccountType.PlatformAdmin);
 
             var platformAdmin =

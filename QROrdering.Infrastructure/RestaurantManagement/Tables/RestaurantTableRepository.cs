@@ -43,7 +43,7 @@ namespace QROrdering.Infrastructure.RestaurantManagement.Tables
                 {
                     Id = t.Id,
                     TableNumber = t.TableNumber,
-                    Status = t.Status,
+                    Status = t.Status.ToString(),
                     IsActive = t.IsActive
                 })
                 .ToListAsync();
@@ -64,7 +64,7 @@ namespace QROrdering.Infrastructure.RestaurantManagement.Tables
                     RestaurantId = t.RestaurantId,
                     TableNumber = t.TableNumber,
                     QRCode = t.QRCode,
-                    Status = t.Status,
+                    Status = t.Status.ToString(),
                     IsActive = t.IsActive,
                     CreatedAt = t.CreatedAt,
                     UpdatedAt = t.UpdatedAt

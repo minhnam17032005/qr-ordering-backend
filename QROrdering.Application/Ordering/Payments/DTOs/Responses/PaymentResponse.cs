@@ -12,9 +12,9 @@ namespace QROrdering.Application.Ordering.Payments.DTOs.Responses
 
         public int TableNumber { get; set; }
 
-        public PaymentMethod PaymentMethod { get; set; }
+        public PaymentMethod PaymentMethod { get; set; }//note
 
-        public PaymentStatus Status { get; set; }
+        public PaymentStatus Status { get; set; }//note
 
         public decimal Amount { get; set; }
 

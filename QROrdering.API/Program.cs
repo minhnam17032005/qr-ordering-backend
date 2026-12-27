@@ -42,6 +42,8 @@ using QROrdering.Application.RestaurantManagement.Restaurants;
 using QROrdering.Application.RestaurantManagement.Restaurants.Interfaces;
 using QROrdering.Application.RestaurantManagement.Statistics;
 using QROrdering.Application.RestaurantManagement.Statistics.Interfaces;
+using QROrdering.Application.RestaurantManagement.Tables;
+using QROrdering.Application.RestaurantManagement.Tables.Interfaces;
 using QROrdering.Domain.Entities.Authorization.Default;
 using QROrdering.Domain.Entities.Identity;
 using QROrdering.Domain.Entities.Platform;
@@ -67,6 +69,7 @@ using QROrdering.Infrastructure.RestaurantManagement.Categories;
 using QROrdering.Infrastructure.RestaurantManagement.Products;
 using QROrdering.Infrastructure.RestaurantManagement.Restaurants;
 using QROrdering.Infrastructure.RestaurantManagement.Statistics;
+using QROrdering.Infrastructure.RestaurantManagement.Tables;
 using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -207,6 +210,7 @@ builder.Services.AddScoped<IMemberRoleRepository, MemberRoleRepository>();
 // Restaurant Management
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
+builder.Services.AddScoped<IRestaurantTableRepository, RestaurantTableRepository>();
 
 // =========================
 // Application Services
@@ -236,6 +240,7 @@ builder.Services.AddScoped<ICustomerSessionService, CustomerSessionService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
 
+builder.Services.AddScoped<IRestaurantTableService, RestaurantTableService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<IRestaurantService, RestaurantService>();
 builder.Services.AddScoped<IOrderHistoryService, OrderHistoryService>();

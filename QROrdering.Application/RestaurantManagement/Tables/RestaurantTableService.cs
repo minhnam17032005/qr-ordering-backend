@@ -3,6 +3,7 @@ using QROrdering.Application.Common.Configurations;
 using QROrdering.Application.Common.Interfaces;
 using QROrdering.Application.Common.Pagination;
 using QROrdering.Application.Exceptions;
+using QROrdering.Application.RestaurantManagement.Restaurants.Interfaces;
 using QROrdering.Application.RestaurantManagement.Tables.DTOs.Requests;
 using QROrdering.Application.RestaurantManagement.Tables.DTOs.Responses;
 using QROrdering.Application.RestaurantManagement.Tables.Interfaces;
@@ -16,17 +17,35 @@ namespace QROrdering.Application.RestaurantManagement.Tables
         private readonly IRestaurantTableRepository _tableRepository;
         private readonly IUnitOfWork _unitOfWork;
         private readonly AppSettings _appSettings;
+        private readonly IRestaurantRepository _restaurantRepository;
+        private readonly ICurrentUserService _currentUser;
 
         public RestaurantTableService(
             IRestaurantTableRepository tableRepository,
+            IRestaurantRepository restaurantRepository,
+            ICurrentUserService currentUser,
             IUnitOfWork unitOfWork,
             IOptions<AppSettings> appSettings)
         {
             _tableRepository = tableRepository;
+            _restaurantRepository = restaurantRepository;
+            _currentUser = currentUser;
             _unitOfWork = unitOfWork;
             _appSettings = appSettings.Value;
         }
+        private async Task EnsureActiveMemberAsync(Guid restaurantId)
+        {
+            var isMember = await _restaurantRepository
+                .IsActiveMemberAsync(
+                    _currentUser.UserId,
+                    restaurantId);
 
+            if (!isMember)
+            {
+                throw new ForbiddenException(
+                    "Bạn không phải thành viên đang hoạt động của nhà hàng này.");
+            }
+        }
         public async Task<PagedResponse<TableListResponse>> GetTablesAsync(
             Guid restaurantId,
             PagedRequest request)
@@ -43,6 +62,8 @@ namespace QROrdering.Application.RestaurantManagement.Tables
             {
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
             }
+
+            await EnsureActiveMemberAsync(restaurantId);
 
             var totalItems =
                 await _tableRepository.CountByRestaurantAsync(restaurantId);
@@ -84,6 +105,8 @@ namespace QROrdering.Application.RestaurantManagement.Tables
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
             }
 
+            await EnsureActiveMemberAsync(restaurantId);
+
             var table = await _tableRepository.GetByIdInRestaurantAsync(
                 restaurantId,
                 tableId);
@@ -119,6 +142,8 @@ namespace QROrdering.Application.RestaurantManagement.Tables
             {
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
             }
+
+            await EnsureActiveMemberAsync(restaurantId);
 
             // 3. Check duplicate table number.
             var tableNumberExists =
@@ -217,6 +242,8 @@ namespace QROrdering.Application.RestaurantManagement.Tables
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
             }
 
+            await EnsureActiveMemberAsync(restaurantId);
+
             var table =
                 await _tableRepository.GetEntityByIdInRestaurantAsync(
                     restaurantId,
@@ -274,6 +301,8 @@ namespace QROrdering.Application.RestaurantManagement.Tables
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
             }
 
+            await EnsureActiveMemberAsync(restaurantId);
+
             var table =
                 await _tableRepository.GetEntityByIdInRestaurantAsync(
                     restaurantId,
@@ -318,6 +347,8 @@ namespace QROrdering.Application.RestaurantManagement.Tables
             {
                 throw new NotFoundException("Không tìm thấy nhà hàng.");
             }
+
+            await EnsureActiveMemberAsync(restaurantId);
 
             var table =
                 await _tableRepository.GetEntityByIdInRestaurantAsync(

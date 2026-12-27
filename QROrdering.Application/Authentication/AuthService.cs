@@ -584,7 +584,7 @@ namespace QROrdering.Application.Authentication
 
             await _otpService.ValidateChangePasswordVerificationAsync(
                 account,
-                request.VerificationToken);
+                request.VerificationToken);//note:nếu thành công cần xóa luôn cái này 
 
             var sessions = await _userSessionRepository
                 .GetActiveByUserIdAsync(user.Id);
@@ -687,7 +687,7 @@ namespace QROrdering.Application.Authentication
 
             var email =
                 await _otpService.ValidateForgotPasswordVerificationAsync(
-                    request.VerificationToken,
+                    request.VerificationToken,//note:nếu thành công cần xóa luôn cái này 
                     OtpAccountType.User);
 
             var user = await _userRepository.GetByEmailAsync(

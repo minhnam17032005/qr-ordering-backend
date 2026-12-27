@@ -12,7 +12,7 @@ namespace QROrdering.Application.Ordering.CustomerSessions.DTOs.Responses
 
         public int TableNumber { get; set; }
 
-        public CustomerSessionStatus Status { get; set; }
+        public CustomerSessionStatus Status { get; set; }//note
 
         public DateTime StartedAt { get; set; }
 

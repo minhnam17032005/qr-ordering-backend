@@ -12,7 +12,7 @@ namespace QROrdering.Application.RestaurantManagement.Tables.DTOs.Responses
 
         public string QRCode { get; set; } = null!;
 
-        public TableStatus Status { get; set; }
+        public string Status { get; set; } = null!;
 
         public bool IsActive { get; set; }
 

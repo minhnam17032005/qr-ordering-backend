@@ -10,7 +10,7 @@ namespace QROrdering.Application.History.OrderHistories.DTOs.Responses
 
         public int TableNumber { get; set; }
 
-        public OrderStatus OrderStatus { get; set; }
+        public OrderStatus OrderStatus { get; set; }//note
 
         public decimal TotalAmount { get; set; }
 
