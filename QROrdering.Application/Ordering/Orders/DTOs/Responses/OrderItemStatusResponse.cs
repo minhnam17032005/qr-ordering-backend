@@ -8,8 +8,8 @@ namespace QROrdering.Application.Ordering.Orders.DTOs.Responses
 
         public Guid OrderId { get; set; }
 
-        public OrderItemStatus Status { get; set; }//note
+        public string Status { get; set; } = null!;
 
-        public OrderStatus OrderStatus { get; set; }//note
+        public string OrderStatus { get; set; } = null!;
     }
 }

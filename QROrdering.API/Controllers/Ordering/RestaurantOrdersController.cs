@@ -52,23 +52,6 @@ namespace QROrdering.API.Controllers.Ordering
             return this.ApiOk(response, "Lấy thông tin đơn hàng thành công.");
         }
 
-        [HttpPatch("orders/{orderId:guid}/status")]
-        [ProducesResponseType(typeof(ApiResponse<OrderStatusResponse>), StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
-        public async Task<ActionResult<ApiResponse<OrderStatusResponse>>> UpdateOrderStatus(
-            Guid restaurantId,
-            Guid orderId,
-            [FromBody] OrderStatusUpdateRequest request)
-        {
-            var response = await _orderService.UpdateOrderStatusAsync(
-                restaurantId,
-                orderId,
-                request);
-
-            return this.ApiOk(response, "Cập nhật trạng thái đơn hàng thành công.");
-        }
-
         [HttpPatch("order-items/{orderItemId:guid}/status")]
         [ProducesResponseType(typeof(ApiResponse<OrderItemStatusResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]

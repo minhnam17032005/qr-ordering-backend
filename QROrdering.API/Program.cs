@@ -1,6 +1,7 @@
 ﻿
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json.Serialization;
 using Hangfire;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.SignalR;
@@ -564,6 +565,15 @@ app.UseMiddleware<SessionValidationMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();
+/* //Nếu muốn API chỉ chấp nhận Enum dạng chuỗi, không chấp nhận giá trị số như 1, hãy dùng:
+   builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(
+            new JsonStringEnumConverter(
+                namingPolicy: null,
+                allowIntegerValues: false));
+    });*/
 
 app.MapHub<NotificationHub>("/hubs/notifications");
 

@@ -28,11 +28,6 @@ namespace QROrdering.Application.Ordering.Orders.Interfaces
             Guid restaurantId,
             Guid orderId);
 
-        Task<OrderStatusResponse> UpdateOrderStatusAsync(
-            Guid restaurantId,
-            Guid orderId,
-            OrderStatusUpdateRequest request);
-
         Task<OrderItemStatusResponse> UpdateOrderItemStatusAsync(
             Guid restaurantId,
             Guid orderItemId,

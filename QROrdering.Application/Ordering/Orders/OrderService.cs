@@ -1,4 +1,5 @@
 ﻿using System.Security.Cryptography;
+using Microsoft.Extensions.Logging;
 using QROrdering.Application.Common.Interfaces;
 using QROrdering.Application.Common.Notifications;
 using QROrdering.Application.Common.Pagination;
@@ -9,6 +10,7 @@ using QROrdering.Application.Ordering.Orders.DTOs.Requests;
 using QROrdering.Application.Ordering.Orders.DTOs.Responses;
 using QROrdering.Application.Ordering.Orders.Interfaces;
 using QROrdering.Application.Ordering.Payments.Interfaces;
+using QROrdering.Application.RestaurantManagement.Restaurants.Interfaces;
 using QROrdering.Domain.Entities.Ordering;
 using QROrdering.Domain.Enums;
 
@@ -22,6 +24,8 @@ namespace QROrdering.Application.Ordering.Orders
         private readonly IHashService _hashService;
         private readonly IPaymentRepository _paymentRepository;
         private readonly INotificationService _notificationService;
+        private readonly IRestaurantRepository _restaurantRepository;
+        private readonly ICurrentUserService _currentUser;
 
         public OrderService(
             IOrderRepository orderRepository,
@@ -29,7 +33,9 @@ namespace QROrdering.Application.Ordering.Orders
             IUnitOfWork unitOfWork,
             IHashService hashService,
             IPaymentRepository paymentRepository,
-            INotificationService notificationService)
+            INotificationService notificationService,
+            IRestaurantRepository restaurantRepository,
+            ICurrentUserService currentUser)
         {
             _orderRepository = orderRepository;
             _sessionRepository = sessionRepository;
@@ -37,6 +43,21 @@ namespace QROrdering.Application.Ordering.Orders
             _unitOfWork = unitOfWork;
             _hashService = hashService;
             _notificationService = notificationService;
+            _restaurantRepository = restaurantRepository;
+            _currentUser = currentUser;
+        }
+        private async Task EnsureActiveMemberAsync(Guid restaurantId)
+        {
+            var isMember = await _restaurantRepository
+                .IsActiveMemberAsync(
+                    _currentUser.UserId,
+                    restaurantId);
+
+            if (!isMember)
+            {
+                throw new ForbiddenException(
+                    "Bạn không phải thành viên đang hoạt động của nhà hàng này.");
+            }
         }
 
         // ============================================================
@@ -146,9 +167,6 @@ namespace QROrdering.Application.Ordering.Orders
 
                 await _orderRepository.AddAsync(order);
 
-                orderId = order.Id;
-                orderCode = order.OrderCode;
-
                 // Đơn hàng mới làm thay đổi số tiền phải thanh toán.
                 // Payment Pending cũ phải chuyển thành Failed.
                 await _paymentRepository.FailPendingBySessionAsync(
@@ -157,6 +175,11 @@ namespace QROrdering.Application.Ordering.Orders
                     now);
 
                 await _unitOfWork.SaveChangesAsync();
+
+                // Lấy ID sau khi SaveChanges để bảo đảm entity đã có ID được lưu.
+                orderId = order.Id;
+                orderCode = order.OrderCode;
+
                 await _unitOfWork.CommitTransactionAsync();
             }
             catch
@@ -165,7 +188,18 @@ namespace QROrdering.Application.Ordering.Orders
                 throw;
             }
 
-            // Gửi thông báo sau khi transaction đã commit thành công.
+            // Truy vấn lại đơn hàng theo CustomerSession sau khi transaction commit.
+            var response = await _orderRepository.GetCustomerOrderByIdAsync(
+                sessionInfo.Id,
+                orderId);
+
+            if (response == null)
+            {
+                throw new NotFoundException(
+                    "Không tìm thấy đơn hàng sau khi tạo.");
+            }
+
+            // Gửi thông báo sau khi đã lưu và lấy được dữ liệu đơn hàng.
             await _notificationService.NotifyRestaurantManagerAsync(
                 new NotificationMessage
                 {
@@ -175,17 +209,6 @@ namespace QROrdering.Application.Ordering.Orders
                     RestaurantId = sessionInfo.RestaurantId,
                     ReferenceId = orderId
                 });
-
-            // Truy vấn response sau khi transaction đã hoàn tất.
-            var response = await _orderRepository.GetRestaurantOrderByIdAsync(
-                sessionInfo.RestaurantId,
-                orderId);
-
-            if (response == null)
-            {
-                throw new NotFoundException(
-                    "Không tìm thấy đơn hàng sau khi tạo.");
-            }
 
             return response;
         }
@@ -234,13 +257,13 @@ namespace QROrdering.Application.Ordering.Orders
         // RESTAURANT APIs
         // ============================================================
 
-        public async Task<PagedResponse<OrderListResponse>>
-            GetRestaurantOrdersAsync(
+        public async Task<PagedResponse<OrderListResponse>>GetRestaurantOrdersAsync(
                 Guid restaurantId,
                 OrderStatus? status,
                 PagedRequest request)
         {
             await ValidateRestaurantAsync(restaurantId);
+            await EnsureActiveMemberAsync(restaurantId);
 
             var totalItems = await _orderRepository
                 .CountRestaurantOrdersAsync(restaurantId, status);
@@ -259,6 +282,7 @@ namespace QROrdering.Application.Ordering.Orders
             Guid orderId)
         {
             await ValidateRestaurantAsync(restaurantId);
+            await EnsureActiveMemberAsync(restaurantId);
 
             if (orderId == Guid.Empty)
             {
@@ -277,127 +301,13 @@ namespace QROrdering.Application.Ordering.Orders
             return order;
         }
 
-        public async Task<OrderStatusResponse> UpdateOrderStatusAsync(
-            Guid restaurantId,
-            Guid orderId,
-            OrderStatusUpdateRequest request)
-        {
-            await ValidateRestaurantAsync(restaurantId);
-
-            if (orderId == Guid.Empty)
-            {
-                throw new BadRequestException("OrderId không hợp lệ.");
-            }
-
-            if (request.Status != OrderStatus.Cancelled)
-            {
-                throw new BadRequestException(
-                    "Chỉ cho phép hủy toàn bộ đơn hàng bằng API này.");
-            }
-
-            // Lấy SessionId để xác định CustomerSession cần khóa.
-            var sessionId = await _orderRepository.GetOrderSessionIdAsync(
-                restaurantId,
-                orderId);
-
-            if (!sessionId.HasValue)
-            {
-                throw new NotFoundException("Không tìm thấy đơn hàng.");
-            }
-
-            await _unitOfWork.BeginTransactionAsync();
-
-            try
-            {
-                // Khóa session trước khi đọc và cập nhật Order.
-                var session = await _sessionRepository.GetByIdForUpdateAsync(
-                    restaurantId,
-                    sessionId.Value);
-
-                if (session == null ||
-                    session.Status != CustomerSessionStatus.Active)
-                {
-                    throw new BadRequestException(
-                        "Phiên khách hàng không còn hoạt động.");
-                }
-
-                var order = await _orderRepository.GetOrderEntityByIdAsync(
-                    restaurantId,
-                    orderId);
-
-                if (order == null)
-                {
-                    throw new NotFoundException("Không tìm thấy đơn hàng.");
-                }
-
-                if (order.CustomerSessionId != session.Id)
-                {
-                    throw new BadRequestException(
-                        "Đơn hàng không thuộc phiên khách hàng hợp lệ.");
-                }
-
-                if (order.Status == OrderStatus.Completed ||
-                    order.Status == OrderStatus.Cancelled)
-                {
-                    throw new BadRequestException(
-                        "Đơn hàng đã kết thúc, không thể thay đổi trạng thái.");
-                }
-
-                if (order.OrderItems.Any(x =>
-                    x.Status == OrderItemStatus.Completed))
-                {
-                    throw new BadRequestException(
-                        "Không thể hủy đơn hàng đã có món hoàn thành.");
-                }
-
-                var now = DateTime.UtcNow;
-                var hasCancelledItems = false;
-
-                foreach (var item in order.OrderItems)
-                {
-                    if (item.Status == OrderItemStatus.Pending ||
-                        item.Status == OrderItemStatus.Preparing)
-                    {
-                        item.Status = OrderItemStatus.Cancelled;
-                        item.UpdatedAt = now;
-                        hasCancelledItems = true;
-                    }
-                }
-
-                order.Status = CalculateOrderStatus(order.OrderItems);
-                order.UpdatedAt = now;
-
-                // Chỉ vô hiệu hóa Payment khi có món thực sự bị hủy.
-                if (hasCancelledItems)
-                {
-                    await _paymentRepository.FailPendingBySessionAsync(
-                        restaurantId,
-                        session.Id,
-                        now);
-                }
-
-                await _unitOfWork.SaveChangesAsync();
-                await _unitOfWork.CommitTransactionAsync();
-
-                return new OrderStatusResponse
-                {
-                    Id = order.Id,
-                    Status = order.Status
-                };
-            }
-            catch
-            {
-                await _unitOfWork.RollbackTransactionAsync();
-                throw;
-            }
-        }
-
         public async Task<OrderItemStatusResponse> UpdateOrderItemStatusAsync(
             Guid restaurantId,
             Guid orderItemId,
             OrderItemStatusUpdateRequest request)
         {
             await ValidateRestaurantAsync(restaurantId);
+            await EnsureActiveMemberAsync(restaurantId);
 
             if (orderItemId == Guid.Empty)
             {
@@ -471,6 +381,9 @@ namespace QROrdering.Application.Ordering.Orders
                 // Chỉ khi hủy món mới làm thay đổi số tiền phải thanh toán.
                 if (request.Status == OrderItemStatus.Cancelled)
                 {
+                    orderItem.Order.TotalAmount = CalculateOrderTotalAmount(
+                        orderItem.Order.OrderItems);
+
                     await _paymentRepository.FailPendingBySessionAsync(
                         restaurantId,
                         session.Id,
@@ -484,8 +397,8 @@ namespace QROrdering.Application.Ordering.Orders
                 {
                     Id = orderItem.Id,
                     OrderId = orderItem.OrderId,
-                    Status = orderItem.Status,
-                    OrderStatus = orderItem.Order.Status
+                    Status = orderItem.Status.ToString(),
+                    OrderStatus = orderItem.Order.Status.ToString()
                 };
             }
             catch
@@ -500,6 +413,7 @@ namespace QROrdering.Application.Ordering.Orders
             Guid orderId)
         {
             await ValidateRestaurantAsync(restaurantId);
+            await EnsureActiveMemberAsync(restaurantId);
 
             if (orderId == Guid.Empty)
             {
@@ -546,39 +460,39 @@ namespace QROrdering.Application.Ordering.Orders
                         "Đơn hàng không thuộc phiên khách hàng hợp lệ.");
                 }
 
-                if (order.Status == OrderStatus.Completed ||
-                    order.Status == OrderStatus.Cancelled)
+                var itemsToCancel = order.OrderItems
+                    .Where(item =>
+                        item.Status == OrderItemStatus.Pending ||
+                        item.Status == OrderItemStatus.Preparing)
+                    .ToList();
+
+                if (itemsToCancel.Count == 0)
                 {
                     throw new BadRequestException(
-                        "Đơn hàng đã kết thúc, không thể thay đổi trạng thái.");
+                        "Không có món nào chưa hoàn thành để hủy.");
                 }
 
                 var now = DateTime.UtcNow;
-                var hasCancelledItems = false;
 
-                foreach (var item in order.OrderItems)
+                foreach (var item in itemsToCancel)
                 {
-                    if (item.Status == OrderItemStatus.Pending ||
-                        item.Status == OrderItemStatus.Preparing)
-                    {
-                        item.Status = OrderItemStatus.Cancelled;
-                        item.UpdatedAt = now;
-                        hasCancelledItems = true;
-                    }
+                    item.Status = OrderItemStatus.Cancelled;
+                    item.UpdatedAt = now;
                 }
 
+                // Tự động xác định trạng thái Order từ toàn bộ OrderItem.
                 order.Status = CalculateOrderStatus(order.OrderItems);
+
+                // Tính lại tổng tiền, loại trừ các món đã hủy.
+                order.TotalAmount = CalculateOrderTotalAmount(order.OrderItems);
+
                 order.UpdatedAt = now;
 
-                // Giữ nguyên các món Completed.
-                // Chỉ vô hiệu hóa Payment khi thực sự có món bị hủy.
-                if (hasCancelledItems)
-                {
-                    await _paymentRepository.FailPendingBySessionAsync(
-                        restaurantId,
-                        session.Id,
-                        now);
-                }
+                // Hủy Payment Pending vì số tiền phải thanh toán của Session đã thay đổi.
+                await _paymentRepository.FailPendingBySessionAsync(
+                    restaurantId,
+                    session.Id,
+                    now);
 
                 await _unitOfWork.SaveChangesAsync();
                 await _unitOfWork.CommitTransactionAsync();
@@ -586,7 +500,7 @@ namespace QROrdering.Application.Ordering.Orders
                 return new OrderStatusResponse
                 {
                     Id = order.Id,
-                    Status = order.Status
+                    Status = order.Status.ToString()
                 };
             }
             catch
@@ -662,14 +576,14 @@ namespace QROrdering.Application.Ordering.Orders
             };
         }
 
-        private static OrderStatus CalculateOrderStatus(
-            IEnumerable<OrderItem> items)
+        private static OrderStatus CalculateOrderStatus(IEnumerable<OrderItem> items)
         {
             var itemList = items.ToList();
 
             if (itemList.Count == 0)
             {
-                return OrderStatus.Pending;
+                throw new InvalidOperationException(
+                    "Order không có OrderItem.");
             }
 
             if (itemList.All(x =>
@@ -685,13 +599,21 @@ namespace QROrdering.Application.Ordering.Orders
                 return OrderStatus.Completed;
             }
 
-            if (itemList.All(x =>
-                x.Status == OrderItemStatus.Pending))
+            if (itemList.Any(x =>
+                x.Status == OrderItemStatus.Preparing ||
+                x.Status == OrderItemStatus.Completed))
             {
-                return OrderStatus.Pending;
+                return OrderStatus.Preparing;
             }
 
-            return OrderStatus.Preparing;
+            return OrderStatus.Pending;
+        }
+
+        private static decimal CalculateOrderTotalAmount(IEnumerable<OrderItem> items)
+        {
+            return items
+                .Where(x => x.Status != OrderItemStatus.Cancelled)
+                .Sum(x => x.UnitPrice * x.Quantity);
         }
 
         private static string GenerateOrderCode()

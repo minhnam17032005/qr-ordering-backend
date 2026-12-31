@@ -14,7 +14,7 @@ namespace QROrdering.Application.Ordering.Orders.DTOs.Responses
 
         public int TableNumber { get; set; }
 
-        public OrderStatus Status { get; set; }
+        public string Status { get; set; } = null!;
 
         public string? Note { get; set; }
 

@@ -32,8 +32,8 @@ namespace QROrdering.Infrastructure.Ordering.Orders
         }
 
         public async Task<List<OrderListResponse>> GetCustomerOrdersPagedAsync(
-            Guid customerSessionId,
-            PagedRequest request)
+        Guid customerSessionId,
+        PagedRequest request)
         {
             var query = _context.Orders
                 .AsNoTracking()
@@ -48,60 +48,101 @@ namespace QROrdering.Infrastructure.Ordering.Orders
                 return [];
             }
 
-            return await query
+            var orders = await query
                 .Skip((int)skip)
                 .Take(request.PageSize)
-                .Select(x => new OrderListResponse
+                .Select(x => new
                 {
-                    Id = x.Id,
-                    OrderCode = x.OrderCode,
+                    x.Id,
+                    x.OrderCode,
                     TableNumber = x.CustomerSession.RestaurantTable.TableNumber,
-                    Status = x.Status,
-                    TotalAmount = x.TotalAmount,
+                    x.Status,
+                    x.TotalAmount,
                     ItemCount = x.OrderItems.Count,
-                    CreatedAt = x.CreatedAt
+                    x.CreatedAt
                 })
                 .ToListAsync();
+
+            return orders.Select(x => new OrderListResponse
+            {
+                Id = x.Id,
+                OrderCode = x.OrderCode,
+                TableNumber = x.TableNumber,
+                Status = x.Status.ToString(),
+                TotalAmount = x.TotalAmount,
+                ItemCount = x.ItemCount,
+                CreatedAt = x.CreatedAt
+            }).ToList();
         }
 
         public async Task<OrderDetailResponse?> GetCustomerOrderByIdAsync(
             Guid customerSessionId,
             Guid orderId)
         {
-            return await _context.Orders
+            var order = await _context.Orders
                 .AsNoTracking()
                 .Where(x =>
                     x.CustomerSessionId == customerSessionId &&
                     x.Id == orderId)
-                .Select(x => new OrderDetailResponse
+                .Select(x => new
                 {
-                    Id = x.Id,
-                    RestaurantId = x.RestaurantId,
-                    CustomerSessionId = x.CustomerSessionId,
-                    OrderCode = x.OrderCode,
+                    x.Id,
+                    x.RestaurantId,
+                    x.CustomerSessionId,
+                    x.OrderCode,
                     TableNumber = x.CustomerSession.RestaurantTable.TableNumber,
-                    Status = x.Status,
-                    Note = x.Note,
-                    TotalAmount = x.TotalAmount,
-                    CreatedAt = x.CreatedAt,
-                    UpdatedAt = x.UpdatedAt,
+                    x.Status,
+                    x.Note,
+                    x.TotalAmount,
+                    x.CreatedAt,
+                    x.UpdatedAt,
 
                     Items = x.OrderItems
                         .OrderBy(i => i.CreatedAt)
-                        .Select(i => new OrderItemResponse
+                        .Select(i => new
                         {
-                            Id = i.Id,
-                            ProductId = i.ProductId,
-                            ProductName = i.ProductName,
-                            Quantity = i.Quantity,
-                            UnitPrice = i.UnitPrice,
-                            TotalPrice = i.UnitPrice * i.Quantity,
-                            Note = i.Note,
-                            Status = i.Status
+                            i.Id,
+                            i.ProductId,
+                            i.ProductName,
+                            i.Quantity,
+                            i.UnitPrice,
+                            i.Note,
+                            i.Status
                         })
                         .ToList()
                 })
                 .FirstOrDefaultAsync();
+
+            if (order == null)
+            {
+                return null;
+            }
+
+            return new OrderDetailResponse
+            {
+                Id = order.Id,
+                RestaurantId = order.RestaurantId,
+                CustomerSessionId = order.CustomerSessionId,
+                OrderCode = order.OrderCode,
+                TableNumber = order.TableNumber,
+                Status = order.Status.ToString(),
+                Note = order.Note,
+                TotalAmount = order.TotalAmount,
+                CreatedAt = order.CreatedAt,
+                UpdatedAt = order.UpdatedAt,
+
+                Items = order.Items.Select(i => new OrderItemResponse
+                {
+                    Id = i.Id,
+                    ProductId = i.ProductId,
+                    ProductName = i.ProductName,
+                    Quantity = i.Quantity,
+                    UnitPrice = i.UnitPrice,
+                    TotalPrice = i.UnitPrice * i.Quantity,
+                    Note = i.Note,
+                    Status = i.Status.ToString()
+                }).ToList()
+            };
         }
 
         public async Task<int> CountRestaurantOrdersAsync(
@@ -140,62 +181,103 @@ namespace QROrdering.Infrastructure.Ordering.Orders
                 return [];
             }
 
-            return await query
+            var orders = await query
                 .OrderByDescending(x => x.CreatedAt)
                 .ThenBy(x => x.Id)
                 .Skip((int)skip)
                 .Take(request.PageSize)
-                .Select(x => new OrderListResponse
+                .Select(x => new
                 {
-                    Id = x.Id,
-                    OrderCode = x.OrderCode,
+                    x.Id,
+                    x.OrderCode,
                     TableNumber = x.CustomerSession.RestaurantTable.TableNumber,
-                    Status = x.Status,
-                    TotalAmount = x.TotalAmount,
+                    x.Status,
+                    x.TotalAmount,
                     ItemCount = x.OrderItems.Count,
-                    CreatedAt = x.CreatedAt
+                    x.CreatedAt
                 })
                 .ToListAsync();
+
+            return orders.Select(x => new OrderListResponse
+            {
+                Id = x.Id,
+                OrderCode = x.OrderCode,
+                TableNumber = x.TableNumber,
+                Status = x.Status.ToString(),
+                TotalAmount = x.TotalAmount,
+                ItemCount = x.ItemCount,
+                CreatedAt = x.CreatedAt
+            }).ToList();
         }
 
         public async Task<OrderDetailResponse?> GetRestaurantOrderByIdAsync(
             Guid restaurantId,
             Guid orderId)
         {
-            return await _context.Orders
+            var order = await _context.Orders
                 .AsNoTracking()
                 .Where(x =>
                     x.RestaurantId == restaurantId &&
                     x.Id == orderId)
-                .Select(x => new OrderDetailResponse
+                .Select(x => new
                 {
-                    Id = x.Id,
-                    RestaurantId = x.RestaurantId,
-                    CustomerSessionId = x.CustomerSessionId,
-                    OrderCode = x.OrderCode,
+                    x.Id,
+                    x.RestaurantId,
+                    x.CustomerSessionId,
+                    x.OrderCode,
                     TableNumber = x.CustomerSession.RestaurantTable.TableNumber,
-                    Status = x.Status,
-                    Note = x.Note,
-                    TotalAmount = x.TotalAmount,
-                    CreatedAt = x.CreatedAt,
-                    UpdatedAt = x.UpdatedAt,
+                    x.Status,
+                    x.Note,
+                    x.TotalAmount,
+                    x.CreatedAt,
+                    x.UpdatedAt,
 
                     Items = x.OrderItems
                         .OrderBy(i => i.CreatedAt)
-                        .Select(i => new OrderItemResponse
+                        .Select(i => new
                         {
-                            Id = i.Id,
-                            ProductId = i.ProductId,
-                            ProductName = i.ProductName,
-                            Quantity = i.Quantity,
-                            UnitPrice = i.UnitPrice,
-                            TotalPrice = i.UnitPrice * i.Quantity,
-                            Note = i.Note,
-                            Status = i.Status
+                            i.Id,
+                            i.ProductId,
+                            i.ProductName,
+                            i.Quantity,
+                            i.UnitPrice,
+                            i.Note,
+                            i.Status
                         })
                         .ToList()
                 })
                 .FirstOrDefaultAsync();
+
+            if (order == null)
+            {
+                return null;
+            }
+
+            return new OrderDetailResponse
+            {
+                Id = order.Id,
+                RestaurantId = order.RestaurantId,
+                CustomerSessionId = order.CustomerSessionId,
+                OrderCode = order.OrderCode,
+                TableNumber = order.TableNumber,
+                Status = order.Status.ToString(),
+                Note = order.Note,
+                TotalAmount = order.TotalAmount,
+                CreatedAt = order.CreatedAt,
+                UpdatedAt = order.UpdatedAt,
+
+                Items = order.Items.Select(i => new OrderItemResponse
+                {
+                    Id = i.Id,
+                    ProductId = i.ProductId,
+                    ProductName = i.ProductName,
+                    Quantity = i.Quantity,
+                    UnitPrice = i.UnitPrice,
+                    TotalPrice = i.UnitPrice * i.Quantity,
+                    Note = i.Note,
+                    Status = i.Status.ToString()
+                }).ToList()
+            };
         }
 
         public async Task<List<Product>> GetActiveProductsForOrderAsync(
