@@ -84,6 +84,17 @@ namespace QROrdering.Application.Ordering.Payments
                         "Phiên khách hàng không còn hoạt động.");
                 }
 
+                var hasUncompletedOrders =
+                await _paymentRepository.HasUncompletedOrdersBySessionAsync(
+                    restaurantId,
+                    session.Id);
+
+                if (hasUncompletedOrders)
+                {
+                    throw new ConflictException(
+                        "Phiên khách hàng vẫn còn đơn hàng chưa hoàn thành, không thể thanh toán.");
+                }
+
                 // Mỗi session chỉ được có một Payment Pending.
                 var hasPendingPayment =
                     await _paymentRepository.HasPendingBySessionAsync(
@@ -281,6 +292,28 @@ namespace QROrdering.Application.Ordering.Payments
                         "Chỉ có thể xác nhận giao dịch đang chờ thanh toán.");
                 }
 
+                var hasUncompletedOrders =
+                await _paymentRepository.HasUncompletedOrdersBySessionAsync(
+                    restaurantId,
+                    session.Id);
+
+                if (hasUncompletedOrders)
+                {
+                    throw new ConflictException(
+                        "Phiên khách hàng vẫn còn đơn hàng chưa hoàn thành, không thể xác nhận thanh toán.");
+                }
+
+                var currentAmount =
+                    await _paymentRepository.CalculatePayableAmountAsync(
+                        restaurantId,
+                        session.Id);
+
+                if (currentAmount <= 0 || currentAmount != payment.Amount)
+                {
+                    throw new ConflictException(
+                        "Số tiền thanh toán đã thay đổi. Vui lòng tạo giao dịch mới.");
+                }
+
                 var now = DateTime.UtcNow;
 
                 // Xác nhận Payment.
@@ -415,6 +448,17 @@ namespace QROrdering.Application.Ordering.Payments
                 {
                     throw new BadRequestException(
                         "Phiên khách hàng không còn hoạt động.");
+                }
+
+                var hasUncompletedOrders =
+                await _paymentRepository.HasUncompletedOrdersBySessionAsync(
+                    restaurantId,
+                    session.Id);
+
+                if (hasUncompletedOrders)
+                {
+                    throw new ConflictException(
+                        "Phiên khách hàng vẫn còn đơn hàng chưa hoàn thành, không thể tạo lại giao dịch.");
                 }
 
                 var hasPendingPayment =

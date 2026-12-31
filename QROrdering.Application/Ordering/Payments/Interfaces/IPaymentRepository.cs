@@ -44,5 +44,9 @@ namespace QROrdering.Application.Ordering.Payments.Interfaces
             Guid restaurantId,
             Guid customerSessionId,
             DateTime now);
+
+        Task<bool> HasUncompletedOrdersBySessionAsync(
+            Guid restaurantId,
+            Guid customerSessionId);
     }
 }

@@ -207,5 +207,18 @@ namespace QROrdering.Infrastructure.Ordering.Payments
                 payment.UpdatedAt = now;
             }
         }
+
+        public async Task<bool> HasUncompletedOrdersBySessionAsync(
+            Guid restaurantId,
+            Guid customerSessionId)
+        {
+            return await _context.Orders
+                .AsNoTracking()
+                .AnyAsync(x =>
+                    x.RestaurantId == restaurantId &&
+                    x.CustomerSessionId == customerSessionId &&
+                    (x.Status == OrderStatus.Pending ||
+                     x.Status == OrderStatus.Preparing));
+        }
     }
 }

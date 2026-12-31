@@ -383,12 +383,12 @@ namespace QROrdering.Application.Ordering.Orders
                 {
                     orderItem.Order.TotalAmount = CalculateOrderTotalAmount(
                         orderItem.Order.OrderItems);
-
-                    await _paymentRepository.FailPendingBySessionAsync(
-                        restaurantId,
-                        session.Id,
-                        now);
                 }
+
+                await _paymentRepository.FailPendingBySessionAsync(
+                    restaurantId,
+                    session.Id,
+                    now);
 
                 await _unitOfWork.SaveChangesAsync();
                 await _unitOfWork.CommitTransactionAsync();
@@ -619,7 +619,7 @@ namespace QROrdering.Application.Ordering.Orders
         private static string GenerateOrderCode()
         {
             return $"ORD-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid():N}"
-                .Substring(0, 21)
+                .Substring(0, 25)
                 .ToUpperInvariant();
         }
 
