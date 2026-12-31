@@ -1,4 +1,4 @@
-﻿using QROrdering.Application.Common.Pagination;
+﻿    using QROrdering.Application.Common.Pagination;
 using QROrdering.Application.Ordering.CustomerSessions.DTOs.Responses;
 using QROrdering.Domain.Entities.Ordering;
 using QROrdering.Domain.Entities.RestaurantManagement;

@@ -107,28 +107,36 @@ namespace QROrdering.Infrastructure.Ordering.CustomerSessions
                 .FirstOrDefaultAsync();
         }
 
+
         public async Task<CustomerSessionDetailResponse?> GetByTokenHashAsync(
             string tokenHash)
         {
-            return await _context.CustomerSessions
+            var session = await _context.CustomerSessions
                 .AsNoTracking()
-                .Where(s =>
+                .Include(s => s.RestaurantTable)
+                .FirstOrDefaultAsync(s =>
                     s.SessionTokenHash == tokenHash &&
-                    s.Status == CustomerSessionStatus.Active)
-                .Select(s => new CustomerSessionDetailResponse
-                {
-                    Id = s.Id,
-                    RestaurantId = s.RestaurantId,
-                    TableId = s.TableId,
-                    TableNumber = s.RestaurantTable.TableNumber,
-                    Status = s.Status.ToString(),
-                    StartedAt = s.StartedAt,
-                    EndedAt = s.EndedAt,
-                    CreatedAt = s.CreatedAt,
-                    UpdatedAt = s.UpdatedAt
-                })
-                .FirstOrDefaultAsync();
+                    s.Status == CustomerSessionStatus.Active);
+
+            if (session == null)
+            {
+                return null;
+            }
+
+            return new CustomerSessionDetailResponse
+            {
+                Id = session.Id,
+                RestaurantId = session.RestaurantId,
+                TableId = session.TableId,
+                TableNumber = session.RestaurantTable.TableNumber,
+                Status = session.Status.ToString(),
+                StartedAt = session.StartedAt,
+                EndedAt = session.EndedAt,
+                CreatedAt = session.CreatedAt,
+                UpdatedAt = session.UpdatedAt
+            };
         }
+
 
         public Task AddAsync(CustomerSession session)
         {
