@@ -59,49 +59,81 @@ namespace QROrdering.Infrastructure.Ordering.Payments
                 return [];
             }
 
-            return await query
+            var payments = await query
                 .OrderByDescending(x => x.CreatedAt)
                 .ThenBy(x => x.Id)
                 .Skip((int)skip)
                 .Take(request.PageSize)
-                .Select(x => new PaymentListResponse
+                .Select(x => new
                 {
-                    Id = x.Id,
-                    CustomerSessionId = x.CustomerSessionId,
+                    x.Id,
+                    x.CustomerSessionId,
                     TableNumber = x.CustomerSession.RestaurantTable.TableNumber,
-                    PaymentMethod = x.PaymentMethod,
-                    Status = x.Status,
-                    Amount = x.Amount,
-                    CreatedAt = x.CreatedAt,
-                    PaidAt = x.PaidAt
+                    x.PaymentMethod,
+                    x.Status,
+                    x.Amount,
+                    x.CreatedAt,
+                    x.PaidAt
                 })
                 .ToListAsync();
+
+            return payments.Select(x => new PaymentListResponse
+            {
+                Id = x.Id,
+                CustomerSessionId = x.CustomerSessionId,
+                TableNumber = x.TableNumber,
+                PaymentMethod = x.PaymentMethod.ToString(),
+                Status = x.Status.ToString(),
+                Amount = x.Amount,
+                CreatedAt = x.CreatedAt,
+                PaidAt = x.PaidAt
+            }).ToList();
         }
 
         public async Task<PaymentResponse?> GetByIdInRestaurantAsync(
             Guid restaurantId,
             Guid paymentId)
         {
-            return await _context.Payments
+            var payment = await _context.Payments
                 .AsNoTracking()
                 .Where(x =>
                     x.RestaurantId == restaurantId &&
                     x.Id == paymentId)
-                .Select(x => new PaymentResponse
+                .Select(x => new
                 {
-                    Id = x.Id,
-                    RestaurantId = x.RestaurantId,
-                    CustomerSessionId = x.CustomerSessionId,
+                    x.Id,
+                    x.RestaurantId,
+                    x.CustomerSessionId,
                     TableNumber = x.CustomerSession.RestaurantTable.TableNumber,
-                    PaymentMethod = x.PaymentMethod,
-                    Status = x.Status,
-                    Amount = x.Amount,
-                    TransactionCode = x.TransactionCode,
-                    PaidAt = x.PaidAt,
-                    CreatedAt = x.CreatedAt,
-                    UpdatedAt = x.UpdatedAt
+                    x.PaymentMethod,
+                    x.Status,
+                    x.Amount,
+                    x.TransactionCode,
+                    x.PaidAt,
+                    x.CreatedAt,
+                    x.UpdatedAt
                 })
                 .FirstOrDefaultAsync();
+
+            if (payment == null)
+            {
+                return null;
+            }
+
+            return new PaymentResponse
+            {
+                Id = payment.Id,
+                RestaurantId = payment.RestaurantId,
+                CustomerSessionId = payment.CustomerSessionId,
+                TableNumber = payment.TableNumber,
+                PaymentMethod = payment.PaymentMethod.ToString(),
+                Status = payment.Status.ToString(),
+                Amount = payment.Amount,
+                TransactionCode = payment.TransactionCode,
+                PaidAt = payment.PaidAt,
+                CreatedAt = payment.CreatedAt,
+                UpdatedAt = payment.UpdatedAt
+            };
         }
 
         public async Task<Payment?> GetEntityByIdAsync(

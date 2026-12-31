@@ -5,6 +5,7 @@ using QROrdering.Application.Ordering.CustomerSessions.Interfaces;
 using QROrdering.Application.Ordering.Payments.DTOs.Requests;
 using QROrdering.Application.Ordering.Payments.DTOs.Responses;
 using QROrdering.Application.Ordering.Payments.Interfaces;
+using QROrdering.Application.RestaurantManagement.Restaurants.Interfaces;
 using QROrdering.Domain.Entities.Ordering;
 using QROrdering.Domain.Enums;
 
@@ -15,15 +16,34 @@ namespace QROrdering.Application.Ordering.Payments
         private readonly IPaymentRepository _paymentRepository;
         private readonly ICustomerSessionRepository _sessionRepository;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IRestaurantRepository _restaurantRepository;
+        private readonly ICurrentUserService _currentUser;
 
         public PaymentService(
             IPaymentRepository paymentRepository,
             ICustomerSessionRepository sessionRepository,
-            IUnitOfWork unitOfWork)
+            IUnitOfWork unitOfWork,
+            IRestaurantRepository restaurantRepository,
+            ICurrentUserService currentUser)
         {
             _paymentRepository = paymentRepository;
             _sessionRepository = sessionRepository;
             _unitOfWork = unitOfWork;
+            _restaurantRepository = restaurantRepository;
+            _currentUser = currentUser;
+        }
+        private async Task EnsureActiveMemberAsync(Guid restaurantId)
+        {
+            var isMember = await _restaurantRepository
+                .IsActiveMemberAsync(
+                    _currentUser.UserId,
+                    restaurantId);
+
+            if (!isMember)
+            {
+                throw new ForbiddenException(
+                    "Bạn không phải thành viên đang hoạt động của nhà hàng này.");
+            }
         }
 
         // ============================================================
@@ -36,6 +56,8 @@ namespace QROrdering.Application.Ordering.Payments
             PaymentCreateRequest request)
         {
             await ValidateRestaurantAsync(restaurantId);
+            await EnsureActiveMemberAsync(restaurantId);
+
             ValidatePaymentMethod(request.PaymentMethod);
 
             if (customerSessionId == Guid.Empty)
@@ -100,9 +122,11 @@ namespace QROrdering.Application.Ordering.Payments
 
                 await _paymentRepository.AddAsync(payment);
 
+                await _unitOfWork.SaveChangesAsync();
+
+                // Lấy ID sau SaveChanges để bảo đảm entity đã có ID được lưu.
                 paymentId = payment.Id;
 
-                await _unitOfWork.SaveChangesAsync();
                 await _unitOfWork.CommitTransactionAsync();
             }
             catch
@@ -134,6 +158,7 @@ namespace QROrdering.Application.Ordering.Payments
             PagedRequest request)
         {
             await ValidateRestaurantAsync(restaurantId);
+            await EnsureActiveMemberAsync(restaurantId);
 
             var totalItems = await _paymentRepository.CountByRestaurantAsync(
                 restaurantId,
@@ -167,6 +192,7 @@ namespace QROrdering.Application.Ordering.Payments
             Guid paymentId)
         {
             await ValidateRestaurantAsync(restaurantId);
+            await EnsureActiveMemberAsync(restaurantId);
 
             if (paymentId == Guid.Empty)
             {
@@ -197,6 +223,7 @@ namespace QROrdering.Application.Ordering.Payments
             PaymentConfirmRequest request)
         {
             await ValidateRestaurantAsync(restaurantId);
+            await EnsureActiveMemberAsync(restaurantId);
 
             if (paymentId == Guid.Empty)
             {
@@ -314,6 +341,8 @@ namespace QROrdering.Application.Ordering.Payments
             PaymentCreateRequest request)
         {
             await ValidateRestaurantAsync(restaurantId);
+            await EnsureActiveMemberAsync(restaurantId);
+
             ValidatePaymentMethod(request.PaymentMethod);
 
             if (paymentId == Guid.Empty)
@@ -345,11 +374,10 @@ namespace QROrdering.Application.Ordering.Payments
                     restaurantId,
                     sessionId.Value);
 
-                if (session == null ||
-                    session.Status != CustomerSessionStatus.Active)
+                if (session == null)
                 {
-                    throw new BadRequestException(
-                        "Phiên khách hàng không còn hoạt động.");
+                    throw new NotFoundException(
+                        "Không tìm thấy phiên khách hàng.");
                 }
 
                 var oldPayment = await _paymentRepository.GetEntityByIdAsync(
@@ -368,10 +396,25 @@ namespace QROrdering.Application.Ordering.Payments
                         "Giao dịch không thuộc phiên khách hàng hợp lệ.");
                 }
 
+                // Payment đã Completed: không cho phép retry.
+                if (oldPayment.Status == PaymentStatus.Completed)
+                {
+                    throw new BadRequestException(
+                        "Đơn hàng đã được thanh toán, không thể tạo lại giao dịch.");
+                }
+
+                // Chỉ Payment Failed mới được retry.
                 if (oldPayment.Status != PaymentStatus.Failed)
                 {
                     throw new BadRequestException(
                         "Chỉ có thể tạo lại giao dịch từ Payment Failed.");
+                }
+
+                // Kiểm tra trạng thái session sau khi kiểm tra Payment.
+                if (session.Status != CustomerSessionStatus.Active)
+                {
+                    throw new BadRequestException(
+                        "Phiên khách hàng không còn hoạt động.");
                 }
 
                 var hasPendingPayment =
@@ -411,9 +454,11 @@ namespace QROrdering.Application.Ordering.Payments
 
                 await _paymentRepository.AddAsync(newPayment);
 
+                await _unitOfWork.SaveChangesAsync();
+
+                // Lấy ID sau SaveChanges để bảo đảm entity đã có ID được lưu.
                 newPaymentId = newPayment.Id;
 
-                await _unitOfWork.SaveChangesAsync();
                 await _unitOfWork.CommitTransactionAsync();
             }
             catch
